@@ -62,19 +62,13 @@ var initText = map[string]map[string]string{
 
 // welcome prints the init banner.
 func welcome(t *tui) {
-	logo := []string{
-		"            ",
-		" ▐█▌─▶▐█▌─▶▐█▌",
-		"            ",
+	fmt.Fprintln(t.out)
+	for _, l := range logoLines(t.s) {
+		fmt.Fprintln(t.out, "  "+l)
 	}
-	text := []string{
-		t.s.bold("Welcome to PipeSpec"),
-		t.s.dim("You design the flow, isolated agents run it"),
-		"",
-	}
-	for i := range logo {
-		fmt.Fprintf(t.out, "%s   %s\n", t.s.cyan(logo[i]), text[i])
-	}
+	fmt.Fprintln(t.out)
+	fmt.Fprintln(t.out, "  "+t.s.dim("Design the pipeline once. Let AI agents ride it."))
+	fmt.Fprintln(t.out)
 	fmt.Fprintln(t.out, "This setup will configure:")
 	for _, l := range []string{"language of agent instructions", "agent CLI and its model", "an example flow, or an empty one"} {
 		fmt.Fprintln(t.out, t.s.dim("  • "+l))
