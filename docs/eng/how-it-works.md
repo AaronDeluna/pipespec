@@ -80,6 +80,31 @@ Agents and shell gates get:
 
 Agents and gates run in the project root: the agent can change code, the gate can build it.
 
+## Agent permissions
+
+An agent in headless mode cannot ask you anything by itself. By default, every action its settings do not allow is simply denied.
+
+When you run `pipespec run` in a terminal, PipeSpec catches these requests and asks you:
+
+```text
+⚠ developer wants to use Bash:
+    mvn -pl common -Dtest=JsonUtilTest test
+    # Run the new tests
+  [y] allow once  [a] allow this exact action for the run  [n] deny:
+```
+
+- `y` allows this one call.
+- `a` allows the exact same action again without asking, until `run` exits.
+- `n` denies it. You can add a reason, and the agent gets it.
+
+Every decision is written to `trace.jsonl` as a `permission` event.
+
+Without a terminal, with `--no-input` or with `--no-bus`, nothing is asked and such actions are denied.
+
+Supported for Claude Code (through `--permission-prompt-tool`). Codex in `exec` mode has no such hook: what it may do is decided by its sandbox mode.
+
+Tip: allow safe, frequent actions in the agent's `settings.json` up front, so you are asked only about the rest.
+
 ## The bus
 
 Agents talk only through the bus, and only with typed messages. Messages are files in `messages/`:

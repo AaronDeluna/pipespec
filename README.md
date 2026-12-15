@@ -99,6 +99,7 @@ Finished tasks move to `tasks/archive/<yyyy-mm>/` automatically.
 - **Gates decide.** A shell command (`./gradlew test`), an LLM judge with a checklist, or you.
 - **Failures have a route.** Retry the stage, send the task back with notes (`on_fail`), or stop and call a human.
 - **Agents talk only through the bus.** A stage can `ask` an earlier one a question over MCP. No free chat.
+- **You stay in control.** When an agent wants to do something its settings don't allow, `run` asks you in the terminal: allow once, allow for the run, or deny.
 
 ## Quick Start
 
@@ -136,6 +137,14 @@ Accept? [y] accept  [n] send back with a note  [l] decide later: n
 What should be fixed? (the agent gets this): add a test for malformed JSON
 ↩ sent back with your note
 → step 1/3 analyst (attempt 2)
+```
+
+If an agent wants to run something its settings don't allow, you'll be asked too:
+
+```text
+⚠ developer wants to use Bash:
+    mvn -pl common -Dtest=JsonUtilTest test
+  [y] allow once  [a] allow this exact action for the run  [n] deny:
 ```
 
 Decided later, or running in CI (`--no-input`)? Use the commands:
@@ -272,6 +281,7 @@ PipeSpec is an early MVP. What works today and what's next:
 - [x] `pipeline` mode with retries, `on_fail` returns, timeouts and escalation
 - [x] `shell`, `judge` and `human` gates
 - [x] Agent bus over MCP: `ask` earlier stages, typed messages in files
+- [x] Review human gates and agent permission requests right in the terminal
 - [x] Claude Code, Codex and script adapters
 - [x] One binary for Linux, macOS and Windows; install script with checksum check
 - [x] English CLI output and docs, Russian docs alongside

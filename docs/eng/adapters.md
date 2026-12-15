@@ -25,7 +25,7 @@ From the agent folder it takes:
 
 MCP is strict: the agent sees only its own `mcp.json` and the bus.
 
-In headless mode the agent cannot ask for permission. Allow everything it needs in `settings.json`:
+In headless mode the agent cannot ask for permission itself. When `pipespec run` has a terminal, actions that `settings.json` does not allow are forwarded to you (see [agent permissions](how-it-works.md#agent-permissions)). Allow frequent safe actions up front:
 
 ```json
 {
