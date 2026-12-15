@@ -10,9 +10,25 @@ PipeSpec ведёт задачу через цепочку ИИ-агентов, 
 
 ## Установка
 
-PipeSpec — один статический бинарь без зависимостей. Скачай его под свою платформу и положи в `PATH`.
+PipeSpec — один статический бинарь без зависимостей.
 
-Сборка из исходников (нужен Go 1.25+, сеть не нужна — зависимости в `vendor/`):
+**Через Go** (нужен Go 1.25+):
+
+```bash
+go install github.com/AaronDeluna/pipespec/cmd/pipespec@master
+```
+
+Бинарь ляжет в `~/go/bin`. Если после установки `pipespec` не находится (`command not found`), добавь эту папку в `PATH` (для zsh):
+
+```bash
+echo 'export PATH="$HOME/go/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
+```
+
+Для bash — то же самое, но в `~/.bashrc`. Проверка: `pipespec --version`.
+
+**Готовым бинарём:** скачай его под свою платформу и положи в любую папку из `PATH`.
+
+**Из исходников** (сеть не нужна, зависимости лежат в `vendor/`):
 
 ```bash
 make build        # → bin/pipespec
