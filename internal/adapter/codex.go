@@ -5,14 +5,20 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 )
 
 // Codex runs OpenAI Codex CLI: `codex exec --json`.
 //
 // Codex has no flag for a system prompt, so AGENT.md is put in front of the
 // prompt. Codex keeps auth in CODEX_HOME, so the adapter does not move it to
-// the agent folder yet: the agent uses the user's Codex config (see
-// docs/eng/adapters.md). The binary can be overridden with PIPESPEC_CODEX_BIN.
+// the agent folder: the agent starts from the user's Codex config, and the
+// top-level keys of the agent's config.toml (model, model_reasoning_effort, …)
+// are passed on top as `-c key=value`. The binary can be overridden with
+// PIPESPEC_CODEX_BIN.
 type Codex struct{}
 
 func (Codex) Run(ctx context.Context, req Request) (Result, error) {
@@ -21,6 +27,15 @@ func (Codex) Run(ctx context.Context, req Request) (Result, error) {
 		return Result{}, err
 	}
 	args := []string{"exec", "--json", "--skip-git-repo-check", "--sandbox", "workspace-write", "--cd", req.WorkDir}
+	if req.Agent.Dir != "" {
+		overrides, err := codexOverrides(filepath.Join(req.Agent.Dir, "config.toml"))
+		if err != nil {
+			return Result{}, err
+		}
+		for _, kv := range overrides {
+			args = append(args, "-c", kv)
+		}
+	}
 	if req.Bus != nil {
 		cmd, _ := json.Marshal(req.Bus.Command)
 		busArgs, _ := json.Marshal(req.Bus.Args)
@@ -66,4 +81,33 @@ func parseCodexStream(out []byte) Result {
 		}
 	}
 	return res
+}
+
+// codexOverrides reads the top-level `key = value` lines of an agent's
+// config.toml. Values stay in TOML: Codex parses them itself. Tables
+// ([section]) are not supported here, keep those in your own Codex config.
+func codexOverrides(path string) ([]string, error) {
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for i, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if strings.HasPrefix(line, "[") {
+			return nil, fmt.Errorf("%s:%d: tables are not supported, only top-level keys like model = \"...\"", path, i+1)
+		}
+		key, value, ok := strings.Cut(line, "=")
+		if !ok {
+			return nil, fmt.Errorf("%s:%d: expected key = value", path, i+1)
+		}
+		out = append(out, strings.TrimSpace(key)+"="+strings.TrimSpace(value))
+	}
+	return out, nil
 }

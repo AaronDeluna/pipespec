@@ -1,6 +1,10 @@
 package adapter
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestParseClaudeStream(t *testing.T) {
 	out := []byte(`{"type":"system","subtype":"init"}
@@ -25,5 +29,22 @@ func TestParseCodexStream(t *testing.T) {
 	res := parseCodexStream(out)
 	if res.Output != "итог" || res.Usage.InputTokens != 8 || res.Usage.OutputTokens != 4 {
 		t.Fatalf("got %+v", res)
+	}
+}
+
+func TestCodexOverrides(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "config.toml")
+	os.WriteFile(p, []byte("# cheap\nmodel = \"gpt-6-luna\"\n\nmodel_reasoning_effort=\"low\"\n"), 0o644)
+	got, err := codexOverrides(p)
+	if err != nil || len(got) != 2 || got[0] != `model="gpt-6-luna"` || got[1] != `model_reasoning_effort="low"` {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	os.WriteFile(p, []byte("[mcp_servers.x]\n"), 0o644)
+	if _, err := codexOverrides(p); err == nil {
+		t.Error("tables must be rejected")
+	}
+	if got, err := codexOverrides(filepath.Join(dir, "none.toml")); err != nil || got != nil {
+		t.Errorf("missing file: %q, %v", got, err)
 	}
 }

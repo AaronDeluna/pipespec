@@ -45,7 +45,14 @@ Runs `codex exec --json --sandbox workspace-write --cd <project> -`, prompt on s
 
 Codex has no flag for a system prompt, so `AGENT.md` goes in front of the prompt. The bus is attached with `-c mcp_servers.pipespec...`.
 
-**Isolation limit.** Codex keeps auth in `CODEX_HOME`, so the model and other settings come from your `~/.codex/config.toml` for now.
+**Agent settings.** Codex keeps auth in `CODEX_HOME`, so the agent starts from your `~/.codex/config.toml`. Put agent-specific keys into `agents/<name>/config.toml`, each top-level line is passed as `-c key=value`:
+
+```toml
+model = "gpt-6-luna"
+model_reasoning_effort = "low"
+```
+
+Tables (`[section]`) are not supported there: keep them in your own Codex config.
 
 ## script
 

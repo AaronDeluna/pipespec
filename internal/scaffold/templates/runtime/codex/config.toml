@@ -1,0 +1,4 @@
+# Codex settings for this agent, on top of your ~/.codex/config.toml.
+# Only top-level keys: each line is passed as `codex exec -c key=value`.
+# model = "gpt-6-luna"
+# model_reasoning_effort = "low"
