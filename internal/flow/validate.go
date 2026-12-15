@@ -43,6 +43,9 @@ func HasErrors(issues []Issue) bool {
 // whether a runtime has an adapter.
 func Validate(p *Project, hasAdapter func(runtime string) bool) []Issue {
 	v := &validator{p: p, cfg: p.Config, hasAdapter: hasAdapter}
+	if l := p.Config.Lang; l != "" && l != "en" && l != "ru" {
+		v.errorf("lang: unknown language %q, available: en, ru", l)
+	}
 	v.agents()
 	v.flows()
 	return v.issues

@@ -68,6 +68,7 @@ func Init(dir string, o Options) ([]string, error) {
 	}
 	data := map[string]any{
 		"Runtime":   o.Runtime,
+		"Lang":      o.Lang,
 		"Model":     o.Model,
 		"Ru":        o.Lang == "ru",
 		"ModelHint": modelHint(o),
