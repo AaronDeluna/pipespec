@@ -52,7 +52,11 @@ model = "gpt-6-luna"
 model_reasoning_effort = "low"
 ```
 
-Таблицы (`[section]`) там не поддерживаются: держи их в своём конфиге Codex.
+Таблицы (`[section]`) там не поддерживаются, но ключи через точку работают. Например, Maven пишет в `~/.m2`, а песочница `workspace-write` это запрещает:
+
+```toml
+sandbox_workspace_write.writable_roots = ["/Users/you/.m2"]
+```
 
 ## script
 

@@ -96,6 +96,23 @@ Agents and shell gates get:
 
 Agents and gates run in the project root: the agent can change code, the gate can build it.
 
+## What you see while an agent works
+
+`run` prints what the agent does, live, one short line per action:
+
+```text
+→ step 2/3 developer (attempt 1)
+    › Checking the module layout, then making the planned change
+    $ sed -n '1,120p' core-utils/src/main/java/ru/bank/qa/utils/Utils.java
+    ✎ update core-utils/src/main/java/ru/bank/qa/utils/Utils.java
+    ✎ add core-utils/src/test/java/ru/bank/qa/utils/UtilsTest.java
+    $ mvn -o -q test-compile
+      ✗ exit 1
+  gate: sh pipespec/gates/build.sh
+```
+
+`›` the agent says something, `$` runs a command, `◦ read` reads a file, `✎` changes a file, `⌕` searches, `⚙` calls another tool, `✗` the last action failed. The full raw output is in the stage's `agent.log`. Works for Claude Code and Codex.
+
 ## Agent permissions
 
 An agent in headless mode cannot ask you anything by itself. By default, every action its settings do not allow is simply denied.

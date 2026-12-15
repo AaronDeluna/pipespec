@@ -46,7 +46,7 @@ func (Codex) Run(ctx context.Context, req Request) (Result, error) {
 	}
 	args = append(args, "-") // read the prompt from stdin
 
-	code, out, err := execute(ctx, req, prompt, binary("codex", "PIPESPEC_CODEX_BIN"), args...)
+	code, out, err := execute(ctx, req, prompt, func(l []byte) []Activity { return codexActivity(l, req.WorkDir) }, binary("codex", "PIPESPEC_CODEX_BIN"), args...)
 	res := parseCodexStream(out)
 	res.ExitCode = code
 	return res, err

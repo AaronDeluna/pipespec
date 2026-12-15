@@ -31,6 +31,10 @@ type Request struct {
 	LogPath string   // raw CLI output (stdout and stderr) is written here
 	Env     []string // extra environment, "KEY=value"
 	Bus     *Bus     // the PipeSpec bus to attach as an MCP server; nil: none
+
+	// Progress, when set, gets what the agent does while it works.
+	// Called from one goroutine, in order.
+	Progress func(Activity)
 }
 
 // Bus describes how to start the bus MCP server over stdio.
@@ -121,7 +125,7 @@ func binary(name, envVar string) string {
 // execute runs a CLI process, writes everything it prints to req.LogPath and
 // returns its stdout. A non-zero exit code is not an error; a timeout or a
 // cancelled context is.
-func execute(ctx context.Context, req Request, stdin string, name string, args ...string) (int, []byte, error) {
+func execute(ctx context.Context, req Request, stdin string, parse func(line []byte) []Activity, name string, args ...string) (int, []byte, error) {
 	if err := os.MkdirAll(filepath.Dir(req.LogPath), 0o755); err != nil {
 		return 0, nil, err
 	}
@@ -136,7 +140,16 @@ func execute(ctx context.Context, req Request, stdin string, name string, args .
 	cmd.Dir = req.WorkDir
 	cmd.Env = append(os.Environ(), req.Env...)
 	cmd.Stdin = bytes.NewBufferString(stdin)
-	cmd.Stdout = io.MultiWriter(&stdout, logFile)
+	var w io.Writer = io.MultiWriter(&stdout, logFile)
+	if req.Progress != nil && parse != nil {
+		lines := &lineWriter{fn: func(l []byte) {
+			for _, a := range parse(l) {
+				req.Progress(a)
+			}
+		}}
+		w = io.MultiWriter(w, lines)
+	}
+	cmd.Stdout = w
 	cmd.Stderr = logFile
 	cmd.WaitDelay = 5 * time.Second
 
@@ -154,6 +167,24 @@ func execute(ctx context.Context, req Request, stdin string, name string, args .
 		return -1, nil, fmt.Errorf("binary %s not found: install the CLI or set its path in env", name)
 	default:
 		return -1, stdout.Bytes(), err
+	}
+}
+
+// lineWriter calls fn for every complete line written to it.
+type lineWriter struct {
+	buf []byte
+	fn  func([]byte)
+}
+
+func (l *lineWriter) Write(p []byte) (int, error) {
+	l.buf = append(l.buf, p...)
+	for {
+		i := bytes.IndexByte(l.buf, '\n')
+		if i < 0 {
+			return len(p), nil
+		}
+		l.fn(l.buf[:i])
+		l.buf = l.buf[i+1:]
 	}
 }
 

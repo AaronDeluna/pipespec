@@ -51,7 +51,7 @@ func (Claude) Run(ctx context.Context, req Request) (Result, error) {
 		}
 	}
 
-	code, out, err := execute(ctx, req, req.Prompt, binary("claude", "PIPESPEC_CLAUDE_BIN"), args...)
+	code, out, err := execute(ctx, req, req.Prompt, func(l []byte) []Activity { return claudeActivity(l, req.WorkDir) }, binary("claude", "PIPESPEC_CLAUDE_BIN"), args...)
 	res := parseClaudeStream(out)
 	res.ExitCode = code
 	return res, err

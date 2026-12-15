@@ -29,6 +29,6 @@ func (Script) Run(ctx context.Context, req Request) (Result, error) {
 	if fileIfExists(path) == "" {
 		return Result{}, fmt.Errorf("runtime script: %s not found", path)
 	}
-	code, out, err := execute(ctx, req, req.Prompt, path)
+	code, out, err := execute(ctx, req, req.Prompt, nil, path)
 	return Result{ExitCode: code, Output: strings.TrimSpace(string(out))}, err
 }

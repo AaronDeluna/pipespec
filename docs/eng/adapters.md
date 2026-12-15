@@ -52,7 +52,11 @@ model = "gpt-6-luna"
 model_reasoning_effort = "low"
 ```
 
-Tables (`[section]`) are not supported there: keep them in your own Codex config.
+Tables (`[section]`) are not supported there, but dotted keys work. For example, Maven needs to write to `~/.m2`, which the `workspace-write` sandbox blocks:
+
+```toml
+sandbox_workspace_write.writable_roots = ["/Users/you/.m2"]
+```
 
 ## script
 

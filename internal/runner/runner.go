@@ -489,6 +489,13 @@ func (r *Runner) runAgent(ctx context.Context, ag agent.Agent, prompt string, t 
 		LogPath: logPath,
 		Env:     r.env(t, ag.Name, stageDir),
 	}
+	if r.Out != nil && r.Out != io.Discard {
+		indent := "    "
+		if depth > 0 { // answering a question from another agent
+			indent = "    " + ag.Name + " │ "
+		}
+		req.Progress = func(a adapter.Activity) { printActivity(r.Out, indent, a) }
+	}
 	if r.BusCommand != "" {
 		req.Bus = &adapter.Bus{Command: r.BusCommand, Args: []string{
 			"bus", "serve",
