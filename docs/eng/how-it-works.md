@@ -8,6 +8,22 @@
 4. It runs the gate.
 5. It decides where the task goes next.
 
+## One task or all of them
+
+```bash
+pipespec run PVATF-123 --from ticket.md   # start a new task
+pipespec run PVATF-123                    # continue one task
+pipespec run                              # run every task in pipespec/tasks
+```
+
+Without an id, `run` goes through `pipespec/tasks` in id order and takes:
+
+- new tasks: a folder with only `task.md`, never started;
+- tasks in progress;
+- tasks waiting for approval (in a terminal you are asked right away).
+
+Escalated tasks are skipped with a note: fix the cause, then run them by id. Done tasks are already in the archive.
+
 ## Where next
 
 | What happened | What the runner does |

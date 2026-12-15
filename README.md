@@ -155,6 +155,12 @@ pipespec reject  PVATF-123 -m "why not"     # send back with your notes
 pipespec run     PVATF-123                  # continue
 ```
 
+Got several tasks? Put each into `pipespec/tasks/<task-id>/task.md` and run them all:
+
+```bash
+pipespec run                                # every task in pipespec/tasks, one after another
+```
+
 Keep an eye on it:
 
 ```bash
