@@ -1,5 +1,16 @@
 # How a task runs
 
+## Setting up: init
+
+`pipespec init` asks, with an arrow-key menu:
+
+1. **Language** of agent instructions, checklists and comments: English or Russian.
+2. **Agent CLI**: Claude Code, Codex, or Script (no LLM, to try the flow for free).
+3. **Default model.** Claude Code: `sonnet`, `opus`, `haiku`. Codex: the models from its local cache (`~/.codex/models_cache.json`), no network. Or the CLI default, or any name you type. It goes into each agent's native config (`settings.json` or `config.toml`).
+4. **Setup**: an example flow (analyst → developer → reviewer) or an empty `pipespec.yaml` with hints that you fill in yourself.
+
+Flags answer questions up front: `--lang`, `--runtime`, `--model`, `--empty`. `--no-input` (or no terminal) takes defaults for the rest.
+
 ## One step
 
 1. The runner builds the prompt: the task description, the previous step's `handoff.md` and, on a retry, why the last result was not accepted. The prompt is saved to `prompt.md` in the step folder.

@@ -30,11 +30,15 @@ Our philosophy:
 
 ```text
 $ pipespec init
+✔ Language / Язык English
+✔ Which agent CLI will run your agents? Codex
+✔ Default model for the agents gpt-6-luna
+✔ How to set up pipespec/? Example flow
+
+✔ PipeSpec is set up in pipespec/
   + pipespec/pipespec.yaml
   + pipespec/agents/analyst/AGENT.md
-  + pipespec/agents/developer/AGENT.md
-  + pipespec/agents/reviewer/AGENT.md
-  + pipespec/checklists/review.md
+  …
 
 $ pipespec run PVATF-123 --from ticket.md
 ● task PVATF-123 created: ~/your-project/pipespec/tasks/PVATF-123
@@ -115,6 +119,8 @@ Then go to your project and create a flow:
 cd your-project
 pipespec init
 ```
+
+It asks four questions with an arrow-key menu: the language of agent instructions (English or Russian), the agent CLI, its default model, and whether to start from an example flow or an empty config. In scripts, answer with flags: `pipespec init --lang ru --runtime codex --model gpt-6-luna --no-input`.
 
 Point the developer's gate at a real check in `pipespec/pipespec.yaml`, then:
 
