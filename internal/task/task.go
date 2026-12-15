@@ -216,3 +216,26 @@ func writeStatus(path string, s Status) error {
 	}
 	return os.Rename(tmp, path)
 }
+
+// List returns active tasks (not archived), sorted by id.
+func List(tasksDir string) ([]*Task, error) {
+	entries, err := os.ReadDir(tasksDir)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var tasks []*Task
+	for _, e := range entries {
+		if !e.IsDir() || e.Name() == ArchiveDir || !Exists(tasksDir, e.Name()) {
+			continue
+		}
+		t, err := Open(tasksDir, e.Name())
+		if err != nil {
+			return nil, err
+		}
+		tasks = append(tasks, t)
+	}
+	return tasks, nil
+}
