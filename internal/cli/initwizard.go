@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/AaronDeluna/pipespec/internal/scaffold"
@@ -115,6 +116,8 @@ func askInit(t *tui, o *scaffold.Options, ask map[string]bool) error {
 		rts := []choice{
 			{Label: "Claude Code", Hint: "claude", Value: "claude"},
 			{Label: "Codex", Hint: "codex", Value: "codex"},
+			{Label: "Qwen Code", Hint: "qwen", Value: "qwen"},
+			{Label: "GigaCode", Hint: "gigacode", Value: "gigacode"},
 			{Label: "Script", Hint: tx["script.hint"], Value: "script"},
 		}
 		i, err := t.selectOne(tx["runtime"], rts, 0)
@@ -177,6 +180,8 @@ func modelChoices(runtime string) []choice {
 			{Label: "opus", Hint: "the strongest, the most expensive", Value: "opus"},
 			{Label: "haiku", Hint: "fast and cheap", Value: "haiku"},
 		}
+	case "qwen", "gigacode":
+		return qwenModels(runtime)
 	case "codex":
 		home := os.Getenv("CODEX_HOME")
 		if home == "" {
@@ -232,4 +237,49 @@ func printInitDone(out io.Writer, s style, o scaffold.Options, created []string)
 	step(1, tx["n.flow"], "pipespec/pipespec.yaml")
 	step(2, tx["n.validate"], "pipespec flow validate")
 	step(3, tx["n.run"], `pipespec run TASK-1 -m "..."`)
+}
+
+// qwenModels lists the models configured in ~/.qwen/settings.json (or
+// ~/.gigacode/...): the current model and the ids under modelProviders.
+// Only names are read, never keys.
+func qwenModels(runtime string) []choice {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil
+	}
+	data, err := os.ReadFile(filepath.Join(home, "."+runtime, "settings.json"))
+	if err != nil {
+		return nil
+	}
+	var cfg struct {
+		Model struct {
+			Name string `json:"name"`
+		} `json:"model"`
+		Providers map[string][]struct {
+			ID string `json:"id"`
+		} `json:"modelProviders"`
+	}
+	if json.Unmarshal(data, &cfg) != nil {
+		return nil
+	}
+	var out []choice
+	seen := map[string]bool{}
+	add := func(id, hint string) {
+		if id != "" && !seen[id] {
+			seen[id] = true
+			out = append(out, choice{Label: id, Hint: hint, Value: id})
+		}
+	}
+	add(cfg.Model.Name, "current in ~/."+runtime)
+	provs := make([]string, 0, len(cfg.Providers))
+	for p := range cfg.Providers {
+		provs = append(provs, p)
+	}
+	sort.Strings(provs)
+	for _, p := range provs {
+		for _, m := range cfg.Providers[p] {
+			add(m.ID, p)
+		}
+	}
+	return out
 }

@@ -70,6 +70,15 @@ func ReadModel(agentDir, runtime string) string {
 		data, _ := os.ReadFile(filepath.Join(agentDir, "settings.json"))
 		_ = json.Unmarshal(data, &cfg)
 		return cfg.Model
+	case "qwen", "gigacode":
+		var cfg struct {
+			Model struct {
+				Name string `json:"name"`
+			} `json:"model"`
+		}
+		data, _ := os.ReadFile(filepath.Join(agentDir, "settings.json"))
+		_ = json.Unmarshal(data, &cfg)
+		return cfg.Model.Name
 	case "codex":
 		data, _ := os.ReadFile(filepath.Join(agentDir, "config.toml"))
 		if m := codexModelSet.FindSubmatch(data); m != nil {
@@ -83,11 +92,11 @@ func ReadModel(agentDir, runtime string) string {
 // from the template when the agent has none for this runtime yet.
 func writeModel(agentDir, runtime, lang, model string) (string, error) {
 	switch runtime {
-	case "claude":
+	case "claude", "qwen", "gigacode":
 		file := filepath.Join(agentDir, "settings.json")
 		data, err := os.ReadFile(file)
 		if os.IsNotExist(err) {
-			return "created", renderTo(file, "templates/runtime/claude/settings.json.tmpl", lang, runtime, model, 0o644)
+			return "created", renderTo(file, "templates/runtime/"+runtime+"/settings.json.tmpl", lang, runtime, model, 0o644)
 		}
 		if err != nil {
 			return "", err
@@ -96,11 +105,7 @@ func writeModel(agentDir, runtime, lang, model string) (string, error) {
 		if err := json.Unmarshal(data, &cfg); err != nil {
 			return "", fmt.Errorf("%s: %w", file, err)
 		}
-		if model == "" {
-			delete(cfg, "model")
-		} else {
-			cfg["model"] = model
-		}
+		setModel(cfg, runtime, model)
 		out, _ := json.MarshalIndent(cfg, "", "  ")
 		return "model", os.WriteFile(file, append(out, '\n'), 0o644)
 	case "codex":
@@ -134,6 +139,33 @@ func writeModel(agentDir, runtime, lang, model string) (string, error) {
 		return "created", os.WriteFile(file, b, 0o755)
 	}
 	return "", nil
+}
+
+// setModel puts the model into a parsed settings.json. Claude Code keeps it
+// in "model"; Qwen Code and its forks in "model": {"name": ...}.
+func setModel(cfg map[string]any, runtime, model string) {
+	if runtime == "claude" {
+		if model == "" {
+			delete(cfg, "model")
+		} else {
+			cfg["model"] = model
+		}
+		return
+	}
+	m, _ := cfg["model"].(map[string]any)
+	if m == nil {
+		m = map[string]any{}
+	}
+	if model == "" {
+		delete(m, "name")
+	} else {
+		m["name"] = model
+	}
+	if len(m) == 0 {
+		delete(cfg, "model")
+	} else {
+		cfg["model"] = m
+	}
 }
 
 func renderTo(file, tmpl, lang, runtime, model string, mode os.FileMode) error {

@@ -19,7 +19,7 @@ import (
 var templates embed.FS
 
 // Runtimes init can generate agent folders for.
-var Runtimes = []string{"claude", "codex", "script"}
+var Runtimes = []string{"claude", "codex", "qwen", "gigacode", "script"}
 
 // Languages of the generated texts: agent instructions, checklists, comments.
 var Languages = []string{"en", "ru"}
@@ -171,6 +171,11 @@ func modelHint(o Options) string {
 			return `Укажи её в agents/<имя>/config.toml: model = "` + o.Model + `"`
 		}
 		return `Set it in agents/<name>/config.toml: model = "` + o.Model + `"`
+	case "qwen", "gigacode":
+		if ru {
+			return `Укажи её в agents/<имя>/settings.json: {"model": {"name": "` + o.Model + `"}}`
+		}
+		return `Set it in agents/<name>/settings.json: {"model": {"name": "` + o.Model + `"}}`
 	}
 	return ""
 }

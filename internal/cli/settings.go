@@ -14,7 +14,7 @@ import (
 
 var langNames = map[string]string{"en": "English", "ru": "Русский"}
 
-var runtimeNames = map[string]string{"claude": "Claude Code", "codex": "Codex", "script": "Script"}
+var runtimeNames = map[string]string{"claude": "Claude Code", "codex": "Codex", "qwen": "Qwen Code", "gigacode": "GigaCode", "script": "Script"}
 
 func newSettingsCmd(opts *options) *cobra.Command {
 	var want scaffold.Settings
@@ -132,7 +132,11 @@ func settingsMenu(t *tui, cur scaffold.Settings, mixed bool) (scaffold.Settings,
 				next.Lang = langs[j].Value
 			}
 		case 1:
-			rts := []choice{{Label: "Claude Code", Value: "claude"}, {Label: "Codex", Value: "codex"}, {Label: "Script", Hint: tx["script.hint"], Value: "script"}}
+			rts := []choice{
+				{Label: "Claude Code", Value: "claude"}, {Label: "Codex", Value: "codex"},
+				{Label: "Qwen Code", Value: "qwen"}, {Label: "GigaCode", Value: "gigacode"},
+				{Label: "Script", Hint: tx["script.hint"], Value: "script"},
+			}
 			def := 0
 			for k, r := range rts {
 				if r.Value == next.Runtime {
