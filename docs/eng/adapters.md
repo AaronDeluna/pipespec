@@ -6,10 +6,11 @@ An adapter knows how to start one CLI in headless mode: how to pass the prompt, 
 |---|---|---|
 | `claude` | Claude Code | works |
 | `codex` | OpenAI Codex CLI | works, config isolation is partial |
+| `qwen` | Qwen Code | works, checked with a fake binary |
+| `gigacode` | GigaCode (a Qwen Code fork) | same adapter as `qwen` |
 | `script` | an executable in the agent folder | works |
-| `gigacode` | GigaCode | **not yet**, waiting for the launch logic from the Java runner |
 
-You can override the binary path: `PIPESPEC_CLAUDE_BIN`, `PIPESPEC_CODEX_BIN`.
+The binary is looked up in `PIPESPEC_<RUNTIME>_BIN` (for example `PIPESPEC_GIGACODE_BIN`), then in `PATH`, then in `~/.local/bin`.
 
 ## claude
 
@@ -57,6 +58,22 @@ Tables (`[section]`) are not supported there, but dotted keys work. For example,
 ```toml
 sandbox_workspace_write.writable_roots = ["/Users/you/.m2"]
 ```
+
+## qwen and gigacode
+
+GigaCode is a fork of Qwen Code: same flags, same events. One adapter serves both, only the binary differs.
+
+Runs `<bin> --output-format stream-json --approval-mode yolo <prompt>`.
+
+- `AGENT.md` → `--append-system-prompt`.
+- `settings.json` in the agent folder → the model, in Qwen's own format: `{"model": {"name": "..."}}`, passed as `-m`.
+- `mcp.json` → the agent's own MCP servers. Only they and the bus are allowed (`--allowed-mcp-server-names`).
+
+**Approval mode is yolo.** In headless mode nobody can approve a tool call, so every action runs. What counts as done is decided by the gates.
+
+**Isolation limit.** These CLIs have no flag for the config folder, so the rest (auth, providers, hooks) comes from `~/.qwen/settings.json` or `~/.gigacode/settings.json`. `init` and `settings` read model names from there, never keys.
+
+**When the API keeps failing** (no credits, rate limit), Qwen Code retries without end. Give the step a `timeout:`, otherwise it waits forever.
 
 ## script
 

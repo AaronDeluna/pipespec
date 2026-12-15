@@ -6,10 +6,11 @@
 |---|---|---|
 | `claude` | Claude Code | работает |
 | `codex` | OpenAI Codex CLI | работает, изоляция конфига неполная |
+| `qwen` | Qwen Code | работает, проверен на фейковом бинаре |
+| `gigacode` | GigaCode (форк Qwen Code) | тот же адаптер, что `qwen` |
 | `script` | исполняемый файл в папке агента | работает |
-| `gigacode` | GigaCode | **нет** — ждёт переноса логики из Java-раннера |
 
-Путь к бинарю можно переопределить: `PIPESPEC_CLAUDE_BIN`, `PIPESPEC_CODEX_BIN`.
+Бинарь ищется в `PIPESPEC_<RUNTIME>_BIN` (например, `PIPESPEC_GIGACODE_BIN`), потом в `PATH`, потом в `~/.local/bin`.
 
 ## claude
 
@@ -57,6 +58,22 @@ model_reasoning_effort = "low"
 ```toml
 sandbox_workspace_write.writable_roots = ["/Users/you/.m2"]
 ```
+
+## qwen и gigacode
+
+GigaCode — форк Qwen Code: те же флаги, те же события. Один адаптер на оба, отличается только бинарь.
+
+Запуск: `<бинарь> --output-format stream-json --approval-mode yolo <промт>`.
+
+- `AGENT.md` → `--append-system-prompt`.
+- `settings.json` в папке агента → модель, в формате самого Qwen: `{"model": {"name": "..."}}`, передаётся как `-m`.
+- `mcp.json` → свои MCP-серверы агента. Разрешены только они и шина (`--allowed-mcp-server-names`).
+
+**Режим подтверждений — yolo.** В headless-режиме подтвердить действие некому, поэтому выполняется всё. Что считать готовым, решают гейты.
+
+**Ограничение изоляции.** У этих CLI нет флага для папки конфига, поэтому остальное (авторизация, провайдеры, хуки) берётся из `~/.qwen/settings.json` или `~/.gigacode/settings.json`. `init` и `settings` читают оттуда только названия моделей, ключи не трогают.
+
+**Если API всё время падает** (нет кредитов, лимиты), Qwen Code повторяет запрос бесконечно. Задай шагу `timeout:`, иначе он будет ждать вечно.
 
 ## script
 

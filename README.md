@@ -248,8 +248,9 @@ Each agent is a folder: `pipespec/agents/<name>/` with `AGENT.md` (the role) and
 |---|---|---|
 | `claude` | [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | ✅ |
 | `codex` | [Codex CLI](https://github.com/openai/codex) | ✅ |
+| `qwen` | [Qwen Code](https://github.com/QwenLM/qwen-code) | ✅ |
+| `gigacode` | GigaCode (a Qwen Code fork) | ✅ |
 | `script` | any executable, no LLM | ✅ |
-| `gigacode` | GigaCode | 🚧 planned |
 
 Adding a CLI means writing one adapter. See [adapters](docs/eng/adapters.md).
 
