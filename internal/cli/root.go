@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime/debug"
 
 	"github.com/spf13/cobra"
 
@@ -14,7 +15,17 @@ import (
 )
 
 // Version is set at build time: -ldflags "-X .../internal/cli.Version=v0.1.0".
+// Without it, the module version from `go install ...@v0.1.0` is used.
 var Version = "dev"
+
+func init() {
+	if Version != "dev" {
+		return
+	}
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
+		Version = info.Main.Version
+	}
+}
 
 // ExitError carries a specific exit code up to main.
 type ExitError struct {
