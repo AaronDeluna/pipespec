@@ -37,6 +37,11 @@ type Request struct {
 type Bus struct {
 	Command string
 	Args    []string
+
+	// Permissions: the bus offers a tool that forwards the agent's permission
+	// requests to the person running pipespec. Adapters whose CLI supports it
+	// route permission prompts there.
+	Permissions bool
 }
 
 // BusServerName is the MCP server name of the bus inside agent CLIs.

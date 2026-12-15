@@ -47,6 +47,10 @@ type Runner struct {
 	// BusCommand is the pipespec binary that agents start as the bus MCP
 	// server. Empty: agents run without the bus.
 	BusCommand string
+
+	// PermitAddr is the address of a permission broker. When set, agents
+	// forward permission requests to it through the bus.
+	PermitAddr string
 }
 
 // New returns a runner that prints progress to out.
@@ -494,6 +498,10 @@ func (r *Runner) runAgent(ctx context.Context, ag agent.Agent, prompt string, t 
 			"--step", strconv.Itoa(idx + 1),
 			"--depth", strconv.Itoa(depth),
 		}}
+		if r.PermitAddr != "" {
+			req.Bus.Args = append(req.Bus.Args, "--permit", r.PermitAddr)
+			req.Bus.Permissions = true
+		}
 	}
 
 	start := time.Now()

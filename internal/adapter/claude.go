@@ -18,6 +18,8 @@ import (
 //   - mcp.json      → --mcp-config (the agent's own MCP servers)
 //
 // MCP servers are strict: the agent sees only its own mcp.json and the bus.
+// When the bus offers permissions, every action that settings.json does not
+// allow is sent to the person at the terminal instead of being denied.
 // The binary can be overridden with PIPESPEC_CLAUDE_BIN.
 type Claude struct{}
 
@@ -44,6 +46,9 @@ func (Claude) Run(ctx context.Context, req Request) (Result, error) {
 			return Result{}, err
 		}
 		args = append(args, "--mcp-config", string(cfg), "--allowedTools", "mcp__"+BusServerName)
+		if req.Bus.Permissions {
+			args = append(args, "--permission-prompt-tool", "mcp__"+BusServerName+"__permission")
+		}
 	}
 
 	code, out, err := execute(ctx, req, req.Prompt, binary("claude", "PIPESPEC_CLAUDE_BIN"), args...)

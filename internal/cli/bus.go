@@ -16,6 +16,7 @@ import (
 // newBusCmd is started by agent CLIs as an MCP server, not by people.
 func newBusCmd() *cobra.Command {
 	var projectDir, taskID, agentName string
+	var permitAddr string
 	var step, depth int
 	serve := &cobra.Command{
 		Use:   "serve",
@@ -40,10 +41,13 @@ func newBusCmd() *cobra.Command {
 			if r.BusCommand, err = os.Executable(); err != nil { // nested questions need the bus too
 				return err
 			}
+			r.PermitAddr = permitAddr
 			srv := &bus.Server{
-				Store:    bus.Store{Dir: filepath.Join(t.Dir, task.MessagesDir)},
-				Asker:    bus.Asker{Agent: agentName, Step: step, Stage: task.StageName(step, agentName), Depth: depth},
-				Pipeline: names,
+				Store:     bus.Store{Dir: filepath.Join(t.Dir, task.MessagesDir)},
+				Asker:     bus.Asker{Agent: agentName, Step: step, Stage: task.StageName(step, agentName), Depth: depth},
+				Pipeline:  names,
+				Permit:    permitAddr,
+				TracePath: t.TracePath(),
 				Answer: func(ctx context.Context, to, question string, asker bus.Asker) (string, error) {
 					return r.Answer(ctx, taskID, to, question, asker)
 				},
@@ -56,6 +60,7 @@ func newBusCmd() *cobra.Command {
 	serve.Flags().StringVar(&agentName, "agent", "", "agent the server serves")
 	serve.Flags().IntVar(&step, "step", 1, "agent's step number")
 	serve.Flags().IntVar(&depth, "depth", 0, "question chain depth")
+	serve.Flags().StringVar(&permitAddr, "permit", "", "permission broker address")
 	for _, f := range []string{"task", "agent"} {
 		_ = serve.MarkFlagRequired(f)
 	}

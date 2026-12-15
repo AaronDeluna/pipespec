@@ -30,6 +30,7 @@ const (
 	TaskDone        = "task_done"
 	TaskArchived    = "task_archived"
 	Message         = "message"
+	Permission      = "permission" // an agent asked to perform an action
 )
 
 // Event is one line of trace.jsonl.

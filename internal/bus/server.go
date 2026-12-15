@@ -2,11 +2,18 @@ package bus
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/AaronDeluna/pipespec/internal/permit"
+	"github.com/AaronDeluna/pipespec/internal/trace"
 )
+
+// PermissionTool is the tool name agent CLIs call to ask for permission.
+const PermissionTool = "permission"
 
 // Default limits. Where they will live in pipespec.yaml is an open question,
 // see docs/eng/decisions.md.
@@ -33,6 +40,11 @@ type Server struct {
 	Asker    Asker
 	Pipeline []string // agent names in pipeline order
 	Answer   AnswerFunc
+
+	// Permit is the address of the permission broker in `pipespec run`.
+	// Empty: the permission tool is not offered and the CLI denies on its own.
+	Permit    string
+	TracePath string // where permission decisions are recorded
 }
 
 // AskInput is the input of the ask tool.
@@ -81,7 +93,60 @@ func (s *Server) Serve(ctx context.Context, version string) error {
 		}
 		return nil, out, err
 	})
+	if s.Permit != "" {
+		srv.AddTool(&mcp.Tool{
+			Name:        PermissionTool,
+			Description: "Asks the person running pipespec whether the agent may perform an action.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"tool_name":   map[string]any{"type": "string"},
+					"input":       map[string]any{"type": "object"},
+					"tool_use_id": map[string]any{"type": "string"},
+				},
+				"required": []string{"tool_name", "input"},
+			},
+		}, s.permission)
+	}
 	return srv.Run(ctx, &mcp.StdioTransport{})
+}
+
+// permission answers Claude Code's --permission-prompt-tool protocol:
+// {"behavior":"allow","updatedInput":{...}} or {"behavior":"deny","message":"..."}.
+func (s *Server) permission(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		ToolName string          `json:"tool_name"`
+		Input    json.RawMessage `json:"input"`
+	}
+	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+		return nil, err
+	}
+	if len(args.Input) == 0 {
+		args.Input = json.RawMessage("{}")
+	}
+	r := permit.Request{Agent: s.Asker.Agent, Tool: args.ToolName, Input: args.Input}
+	d, err := permit.Ask(ctx, s.Permit, r)
+	if err != nil {
+		d = permit.Decision{Message: err.Error()}
+	}
+
+	verdict := "denied"
+	reply := map[string]any{"behavior": "deny", "message": d.Message}
+	if d.Allow {
+		verdict = "allowed"
+		reply = map[string]any{"behavior": "allow", "updatedInput": args.Input}
+	} else if d.Message == "" {
+		reply["message"] = "denied by the user"
+	}
+	if s.TracePath != "" {
+		detail := verdict + " " + args.ToolName + ": " + strings.ReplaceAll(permit.Summary(r), "\n", " ")
+		if !d.Allow && d.Message != "" {
+			detail += " (" + d.Message + ")"
+		}
+		trace.Append(s.TracePath, trace.Event{Event: trace.Permission, Step: s.Asker.Step, Agent: s.Asker.Agent, Detail: detail})
+	}
+	text, _ := json.Marshal(reply)
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(text)}}}, nil
 }
 
 // Ask checks the route and limits, records the question, gets the answer and
