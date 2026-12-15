@@ -141,3 +141,27 @@ func TestInitWithFlags(t *testing.T) {
 		t.Errorf("config:\n%s\noutput:\n%s", cfg, out.String())
 	}
 }
+
+func TestSettingsWithFlags(t *testing.T) {
+	root := t.TempDir()
+	run := func(args ...string) string {
+		cmd := NewRoot()
+		var out bytes.Buffer
+		cmd.SetOut(&out)
+		cmd.SetIn(strings.NewReader(""))
+		cmd.SetArgs(append([]string{"-C", root}, args...))
+		if err := cmd.Execute(); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	run("init", "--runtime", "codex", "--model", "gpt-6-luna", "--no-input")
+	out := run("settings", "--lang", "ru", "--model", "gpt-6.2-sol")
+	if !strings.Contains(out, "Настройки сохранены") {
+		t.Errorf("output:\n%s", out)
+	}
+	cfg, _ := os.ReadFile(filepath.Join(root, "pipespec/agents/developer/config.toml"))
+	if !strings.Contains(string(cfg), `model = "gpt-6.2-sol"`) {
+		t.Errorf("config.toml:\n%s", cfg)
+	}
+}

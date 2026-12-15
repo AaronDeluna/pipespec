@@ -38,9 +38,10 @@ type choice struct {
 }
 
 type tui struct {
-	in  *os.File
-	out io.Writer
-	s   style
+	in      *os.File
+	out     io.Writer
+	s       style
+	pending []byte // keys read but not handled yet
 }
 
 func newTUI(in *os.File, out io.Writer) *tui {
@@ -70,7 +71,17 @@ func (t *tui) rawMode() (restore func(), err error) {
 }
 
 // selectOne asks to pick one choice with the arrow keys and returns its index.
+// The answered question stays on screen as one line.
 func (t *tui) selectOne(question string, choices []choice, def int) (int, error) {
+	return t.pick(question, choices, def, true)
+}
+
+// menu is selectOne that leaves nothing on screen after the answer.
+func (t *tui) menu(question string, choices []choice, def int) (int, error) {
+	return t.pick(question, choices, def, false)
+}
+
+func (t *tui) pick(question string, choices []choice, def int, collapse bool) (int, error) {
 	restore, err := t.rawMode()
 	if err != nil {
 		return t.selectByNumber(question, choices, def)
@@ -102,13 +113,11 @@ func (t *tui) selectOne(question string, choices []choice, def int) (int, error)
 	}
 	draw()
 
-	key := make([]byte, 8)
 	for {
-		n, err := t.in.Read(key)
+		k, err := t.key()
 		if err != nil {
 			return 0, err
 		}
-		k := string(key[:n])
 		switch {
 		case k == "\x1b[A" || k == "k":
 			cur = (cur - 1 + len(choices)) % len(choices)
@@ -116,7 +125,9 @@ func (t *tui) selectOne(question string, choices []choice, def int) (int, error)
 			cur = (cur + 1) % len(choices)
 		case k == "\r" || k == "\n":
 			fmt.Fprintf(t.out, "\x1b[%dA\x1b[J", lines)
-			t.answered(question, choices[cur].Label)
+			if collapse {
+				t.answered(question, choices[cur].Label)
+			}
 			return cur, nil
 		case k == "\x03" || k == "\x1b" || k == "q":
 			fmt.Fprintf(t.out, "\x1b[%dA\x1b[J", lines)
@@ -128,6 +139,34 @@ func (t *tui) selectOne(question string, choices []choice, def int) (int, error)
 		}
 		draw()
 	}
+}
+
+// key returns the next key press. One read can bring several keys (fast
+// typing, pasted input, key repeat), so the bytes are split into keys and
+// the rest is kept for the next call.
+func (t *tui) key() (string, error) {
+	if len(t.pending) == 0 {
+		buf := make([]byte, 64)
+		n, err := t.in.Read(buf)
+		if err != nil {
+			return "", err
+		}
+		t.pending = buf[:n]
+	}
+	n := 1
+	if t.pending[0] == 0x1b && len(t.pending) >= 3 && (t.pending[1] == '[' || t.pending[1] == 'O') {
+		n = 3 // an arrow key: ESC [ A
+	} else if r := []rune(string(t.pending)); len(r) > 0 && r[0] != 0xFFFD {
+		n = len(string(r[0])) // one UTF-8 character
+	}
+	k := string(t.pending[:n])
+	t.pending = t.pending[n:]
+	if k == "\x1bOA" {
+		k = "\x1b[A"
+	} else if k == "\x1bOB" {
+		k = "\x1b[B"
+	}
+	return k, nil
 }
 
 // selectByNumber is the fallback without raw mode.

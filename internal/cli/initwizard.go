@@ -35,6 +35,17 @@ var initText = map[string]map[string]string{
 		"n.run":        "Run a task:",
 		"n.agents":     "Add agents: a folder agents/<name>/ with AGENT.md, and a line in",
 		"n.flowfill":   "Describe the flow in",
+		"s.title":      "PipeSpec settings",
+		"s.lang":       "Language",
+		"s.cli":        "Agent CLI",
+		"s.model":      "Model",
+		"s.save":       "Save and exit",
+		"s.quit":       "Exit without saving",
+		"s.changed":    "changed",
+		"s.mixed":      "agents use different models",
+		"s.saved":      "Settings saved",
+		"s.nothing":    "Nothing changed.",
+		"s.note":       "Agents with their own runtime: in pipespec.yaml keep their settings.",
 	},
 	"ru": {
 		"runtime":      "Какой CLI будет запускать агентов?",
@@ -57,6 +68,17 @@ var initText = map[string]map[string]string{
 		"n.run":        "Запусти задачу:",
 		"n.agents":     "Добавь агентов: папка agents/<имя>/ с AGENT.md и строка в",
 		"n.flowfill":   "Опиши флоу в",
+		"s.title":      "Настройки PipeSpec",
+		"s.lang":       "Язык",
+		"s.cli":        "CLI агентов",
+		"s.model":      "Модель",
+		"s.save":       "Сохранить и выйти",
+		"s.quit":       "Выйти без сохранения",
+		"s.changed":    "изменено",
+		"s.mixed":      "у агентов разные модели",
+		"s.saved":      "Настройки сохранены",
+		"s.nothing":    "Ничего не изменилось.",
+		"s.note":       "Агенты со своим runtime: в pipespec.yaml сохраняют свои настройки.",
 	},
 }
 
@@ -103,18 +125,11 @@ func askInit(t *tui, o *scaffold.Options, ask map[string]bool) error {
 	}
 
 	if ask["model"] && o.Runtime != "script" {
-		models := append(modelChoices(o.Runtime), choice{Label: tx["cli.default"], Hint: tx["cli.defHint"]})
-		models = append(models, choice{Label: tx["other"], Hint: tx["otherHint"], Value: "\x00other"})
-		i, err := t.selectOne(tx["model"], models, 0)
+		m, err := askModel(t, tx, o.Runtime, "", true)
 		if err != nil {
 			return err
 		}
-		o.Model = models[i].Value
-		if o.Model == "\x00other" {
-			if o.Model, err = t.input(tx["model.other"]); err != nil {
-				return err
-			}
-		}
+		o.Model = m
 	}
 
 	if ask["empty"] {
@@ -130,6 +145,26 @@ func askInit(t *tui, o *scaffold.Options, ask map[string]bool) error {
 	}
 	fmt.Fprintln(t.out)
 	return nil
+}
+
+// askModel asks for the model of a runtime; current is preselected.
+func askModel(t *tui, tx map[string]string, runtime, current string, collapse bool) (string, error) {
+	models := append(modelChoices(runtime), choice{Label: tx["cli.default"], Hint: tx["cli.defHint"]})
+	models = append(models, choice{Label: tx["other"], Hint: tx["otherHint"], Value: "\x00other"})
+	def := 0
+	for i, m := range models {
+		if m.Value == current && (current != "" || i == len(models)-2) {
+			def = i
+		}
+	}
+	i, err := t.pick(tx["model"], models, def, collapse)
+	if err != nil {
+		return "", err
+	}
+	if models[i].Value != "\x00other" {
+		return models[i].Value, nil
+	}
+	return t.input(tx["model.other"])
 }
 
 // modelChoices lists models for a runtime. Claude Code takes stable aliases.
