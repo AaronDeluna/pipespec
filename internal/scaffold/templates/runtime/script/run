@@ -1,0 +1,11 @@
+#!/bin/sh
+# Агент-заглушка без LLM: принимает промт на stdin и пишет handoff.md.
+# Замени на свою логику или поменяй runtime агента на claude или codex.
+set -e
+cat > "$PIPESPEC_STAGE_DIR/prompt.received.md"
+cat > "$PIPESPEC_HANDOFF" <<HANDOFF
+# $PIPESPEC_AGENT
+
+Этап выполнен скриптом-заглушкой.
+HANDOFF
+echo "ok"

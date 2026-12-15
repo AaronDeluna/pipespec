@@ -1,0 +1,83 @@
+// Package cli wires the pipespec commands together. Commands stay thin: they
+// parse flags, load the project and call the packages that do the work.
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"os"
+
+	"github.com/spf13/cobra"
+
+	"github.com/AaronDeluna/pipespec/internal/adapter"
+	"github.com/AaronDeluna/pipespec/internal/flow"
+)
+
+// Version is set at build time: -ldflags "-X .../internal/cli.Version=v0.1.0".
+var Version = "dev"
+
+// ExitError carries a specific exit code up to main.
+type ExitError struct {
+	Code int
+	Msg  string
+}
+
+func (e *ExitError) Error() string { return e.Msg }
+
+type options struct {
+	dir string // -C: where to start looking for pipespec/
+}
+
+// NewRoot builds the command tree.
+func NewRoot() *cobra.Command {
+	opts := &options{}
+	root := &cobra.Command{
+		Use:           "pipespec",
+		Short:         "Ведёт задачу по цепочке изолированных ИИ-агентов",
+		Long:          "PipeSpec ведёт задачу по флоу: цепочке изолированных агентов с гейтами на каждом шаге.\nФлоу описан в pipespec/pipespec.yaml.",
+		Version:       Version,
+		SilenceUsage:  true,
+		SilenceErrors: true,
+	}
+	root.PersistentFlags().StringVarP(&opts.dir, "dir", "C", ".", "папка проекта (по умолчанию текущая)")
+
+	root.AddCommand(
+		newInitCmd(opts),
+		newFlowCmd(opts),
+		newRunCmd(opts),
+		newStatusCmd(opts),
+		newApproveCmd(opts),
+		newRejectCmd(opts),
+		newTraceCmd(opts),
+		newArchiveCmd(opts),
+		newBusCmd(),
+	)
+	return root
+}
+
+// project finds and loads the project.
+func (o *options) project() (*flow.Project, error) {
+	root, err := flow.Find(o.dir)
+	if err != nil {
+		return nil, err
+	}
+	return flow.Load(root)
+}
+
+// validProject loads the project and refuses to work with an invalid config.
+func (o *options) validProject() (*flow.Project, error) {
+	p, err := o.project()
+	if err != nil {
+		return nil, err
+	}
+	issues := flow.Validate(p, adapter.Has)
+	if flow.HasErrors(issues) {
+		for _, i := range issues {
+			if i.Level == flow.Error {
+				fmt.Fprintln(os.Stderr, i)
+			}
+		}
+		return nil, errors.New("конфиг с ошибками, подробнее: pipespec flow validate")
+	}
+	return p, nil
+}
