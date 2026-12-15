@@ -1,0 +1,20 @@
+# Claude Code
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+.mcp.json
+
+# Build
+/bin/
+/dist/
+*.exe
+
+# Go
+*.test
+*.out
+coverage.*
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
