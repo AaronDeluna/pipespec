@@ -122,7 +122,23 @@ pipespec flow validate
 pipespec run PVATF-123 --from ticket.md
 ```
 
-When a stage waits for you:
+When a stage waits for you, `run` shows its result right in the terminal and asks:
+
+```text
+────────────────────────────────────────────────────────────
+Step 1 (analyst) is done and waits for your review.
+Result: pipespec/tasks/PVATF-123/01-analyst/handoff.md
+
+  # Plan
+  1. Create JsonUtilTest with three cases …
+────────────────────────────────────────────────────────────
+Accept? [y] accept  [n] send back with a note  [l] decide later: n
+What should be fixed? (the agent gets this): add a test for malformed JSON
+↩ sent back with your note
+→ step 1/3 analyst (attempt 2)
+```
+
+Decided later, or running in CI (`--no-input`)? Use the commands:
 
 ```bash
 pipespec approve PVATF-123                  # accept
@@ -133,6 +149,7 @@ pipespec run     PVATF-123                  # continue
 Keep an eye on it:
 
 ```bash
+pipespec status                             # all active tasks
 pipespec status PVATF-123                   # where is it now
 pipespec trace  PVATF-123                   # full history with tokens
 ```

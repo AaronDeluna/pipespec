@@ -13,7 +13,7 @@
 | What happened | What the runner does |
 |---|---|
 | Gate passed | Next step. After the last one the task is done and moves to the archive |
-| `human` gate | Stops and waits for `approve` or `reject` |
+| `human` gate | In a terminal: shows the result and asks to accept, send back with a note, or decide later. Otherwise (or with `--no-input`) stops and waits for `approve` or `reject` |
 | Failed, `retry` left | Runs the same step again, the agent sees why |
 | Failed, retries spent, `on_fail` set | Sends the task back to that step. That agent sees the `handoff.md` and the reason |
 | Failed, nowhere to go | Escalation: the task waits for a human |
