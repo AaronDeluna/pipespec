@@ -111,13 +111,26 @@ func Names() []string {
 func init() {
 	Register("claude", Claude{})
 	Register("codex", Codex{})
+	Register("qwen", Qwen{Bin: "qwen"})
+	Register("gigacode", Qwen{Bin: "gigacode"})
 	Register("script", Script{})
 }
 
-// binary returns the CLI binary name, overridable through an env variable.
+// binary finds the CLI: the env variable first, then PATH, then
+// ~/.local/bin, where npm-style installers often put agent CLIs that are not
+// on the PATH of a non-login shell.
 func binary(name, envVar string) string {
 	if v := os.Getenv(envVar); v != "" {
 		return v
+	}
+	if _, err := exec.LookPath(name); err == nil {
+		return name
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		p := filepath.Join(home, ".local", "bin", name)
+		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+			return p
+		}
 	}
 	return name
 }

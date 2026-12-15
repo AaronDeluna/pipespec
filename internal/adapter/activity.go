@@ -110,22 +110,33 @@ func claudeTool(name string, raw json.RawMessage, workDir string) Activity {
 	var in map[string]any
 	_ = json.Unmarshal(raw, &in)
 	str := func(k string) string { s, _ := in[k].(string); return s }
+	file := func() string {
+		for _, k := range []string{"file_path", "absolute_path", "path"} {
+			if v := str(k); v != "" {
+				return relPath(v, workDir)
+			}
+		}
+		return ""
+	}
+	// Claude Code names first, then Qwen Code (and its forks) names.
 	switch name {
-	case "Bash":
+	case "Bash", "run_shell_command":
 		return Activity{Run, str("command")}
-	case "Read":
-		return Activity{Read, relPath(str("file_path"), workDir)}
-	case "Write":
-		return Activity{Edit, "write " + relPath(str("file_path"), workDir)}
-	case "Edit", "MultiEdit":
-		return Activity{Edit, "update " + relPath(str("file_path"), workDir)}
-	case "Glob":
+	case "Read", "read_file", "read_many_files":
+		return Activity{Read, file()}
+	case "Write", "write_file":
+		return Activity{Edit, "write " + file()}
+	case "Edit", "MultiEdit", "edit", "replace", "notebook_edit":
+		return Activity{Edit, "update " + file()}
+	case "Glob", "glob":
 		return Activity{Search, str("pattern")}
-	case "Grep":
+	case "Grep", "grep_search", "search_file_content":
 		return Activity{Search, "grep " + str("pattern")}
-	case "WebSearch":
+	case "list_directory":
+		return Activity{Read, file() + "/"}
+	case "WebSearch", "web_search":
 		return Activity{Search, str("query")}
-	case "WebFetch":
+	case "WebFetch", "web_fetch":
 		return Activity{Read, str("url")}
 	}
 	return Activity{Tool, name}
