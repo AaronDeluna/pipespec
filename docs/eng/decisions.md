@@ -1,0 +1,42 @@
+# Decisions and open questions
+
+What was decided while building the MVP, and why. Anything marked "for now" can change without breaking the format.
+
+## Decided
+
+**`run <task-id>` without a flow name.** The MVP has one flow per project, so a flow name in the command would select nothing. When named pipelines arrive, we add `--flow`.
+
+**Gate syntax.** `human`, a string is a shell command, `{judge: <checklist>}`. It is the shortest form for common cases, and the gate type is clear from the shape of the value.
+
+**On failure: `retry` first, then `on_fail`, then escalation.** `retry` reruns the same step; `on_fail` says what to do once retries are spent.
+
+**`on_fail` returns are capped at 3 per step.** A constant for now. Without a cap, a reviewer and a developer can bounce a task forever.
+
+**A timeout escalates at once.** An agent that hung once will likely hang again, and every attempt costs money.
+
+**A human `reject` is a normal gate failure.** The same rules apply: retry, on_fail, escalation. The reason goes to the agent.
+
+**Done tasks are archived automatically.** The active folder stays small. `status` and `trace` look in the archive too.
+
+**Agents and gates run in the project root.** The agent needs to change code, the gate needs to build it. A separate worktree per stage is an open question.
+
+**The judge runs without an agent folder.** It gets none of the checked agent's skills or settings, only the checklist and the result. Its runtime is the project default or the one set in the gate.
+
+**Bus defaults.** Ask only earlier steps, 5 questions per stage, depth 2. Constants in `internal/bus` for now.
+
+**The `script` runtime.** The fake adapter from the testing conventions, made part of the product: useful for deterministic steps and for trying a flow without an LLM.
+
+**English first.** CLI output, prompts and `init` templates are in English. Docs exist in English and Russian.
+
+## Open
+
+- **Where in `pipespec.yaml` to set bus routes and limits.** The defaults above apply for now.
+- **Full agent isolation.** Claude Code picks up settings and skills from `~/.claude`, Codex reads `~/.codex`. Moving the config dir into the agent folder may break auth. Options: an API key through env, Claude Code's `--bare`, copying the token.
+- **GigaCode.** Needs the launch logic from the Java runner: how to find the binary, the headless flags, the output format.
+- **Worktree or a shared working copy** for stages that change code.
+- **`orchestrated` mode.** The format is validated, execution is not there.
+- **Can an orchestrator be a pipeline step.**
+- **Named pipelines** per task type.
+- **How strict the judge is and which model it uses.**
+- **Versioning agent packages** when moving them between projects.
+- **Reviewing stablyai/orca** for knowledge about launching CLIs.

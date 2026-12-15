@@ -1,0 +1,107 @@
+# How a task runs
+
+## One step
+
+1. The runner builds the prompt: the task description, the previous step's `handoff.md` and, on a retry, why the last result was not accepted. The prompt is saved to `prompt.md` in the step folder.
+2. It starts the agent as a separate headless CLI process. All CLI output goes to `agent.log`.
+3. It checks that the agent exited with code 0 and left `handoff.md`. Without `handoff.md` the step does not count.
+4. It runs the gate.
+5. It decides where the task goes next.
+
+## Where next
+
+| What happened | What the runner does |
+|---|---|
+| Gate passed | Next step. After the last one the task is done and moves to the archive |
+| `human` gate | Stops and waits for `approve` or `reject` |
+| Failed, `retry` left | Runs the same step again, the agent sees why |
+| Failed, retries spent, `on_fail` set | Sends the task back to that step. That agent sees the `handoff.md` and the reason |
+| Failed, nowhere to go | Escalation: the task waits for a human |
+| Agent exceeded `timeout` | Escalation at once, no retries |
+| Agent failed to start (no binary, etc.) | Escalation at once |
+
+"Failed" means a failed gate, a non-zero agent exit code or a missing `handoff.md`.
+
+`on_fail` returns are limited: one step can send the task back at most 3 times. This stops an endless reviewer ↔ developer ping-pong.
+
+After an escalation, fix the cause and run `pipespec run <id>` again: the step starts over with fresh retries.
+
+## Task folder
+
+```
+pipespec/tasks/PVATF-123/
+  task.md              # the task
+  status.yaml          # where the task is now
+  trace.jsonl          # full history, one event per line
+  01-analyst/
+    prompt.md          # what the agent received
+    agent.log          # raw CLI output
+    handoff.md         # the stage result, required
+    handoff.prev.md    # the previous attempt's result, after a retry
+    gate.log           # shell gate output
+    judge.log          # judge output
+    failure.md         # why the stage was not accepted
+  02-developer/
+  messages/            # bus messages
+```
+
+A done task moves to `tasks/archive/<yyyy-mm>/`. An abandoned task can go there with `pipespec archive <id>`. `status` and `trace` find tasks in the archive too.
+
+Commit the task folder: it is the history of the agents' work.
+
+## status.yaml
+
+```yaml
+task: PVATF-123
+state: running            # running | waiting_approval | escalated | done
+step: 2
+agent: developer
+attempt: 1
+input: 01-analyst/handoff.md      # what the current step received
+feedback: 03-reviewer/failure.md  # why the step is being redone
+returns: {reviewer: 1}            # how many times a step sent the task back
+reason: ...                       # why the task was escalated
+```
+
+The state changes only through the runner, and every change is written to `trace.jsonl`. Better not edit `status.yaml` by hand.
+
+## Environment variables
+
+Agents and shell gates get:
+
+| Variable | Value |
+|---|---|
+| `PIPESPEC_PROJECT_DIR` | project root |
+| `PIPESPEC_TASK_ID` | task id |
+| `PIPESPEC_TASK_DIR` | task folder |
+| `PIPESPEC_STAGE_DIR` | current step folder |
+| `PIPESPEC_HANDOFF` | where to write `handoff.md` |
+| `PIPESPEC_AGENT` | agent name |
+
+Agents and gates run in the project root: the agent can change code, the gate can build it.
+
+## The bus
+
+Agents talk only through the bus, and only with typed messages. Messages are files in `messages/`:
+
+```
+0001-handoff-analyst-to-developer.md
+0002-question-developer-to-analyst.md
+0003-answer-analyst-to-developer.md
+0004-reject-reviewer-to-developer.md
+```
+
+The runner writes `handoff` and `reject` on transitions. `question` and `answer` appear when an agent asks something.
+
+The bus is attached to the agent as an MCP server named `pipespec` with two tools:
+
+- `ask(to, question)` asks the agent of an earlier step. The runner wakes that agent up with its own `handoff.md` and the question, and returns the answer. This way it answers from what it did, not from scratch.
+- `read_inbox()` reads the messages addressed to the agent.
+
+Limits:
+
+- you can only ask earlier steps of the pipeline;
+- at most 5 questions per stage;
+- the chain "asked → that one asked further" is at most 2 deep.
+
+To run without the bus: `pipespec run <id> --no-bus`.
