@@ -23,6 +23,23 @@ flows:
 
 Which CLI runs the agents that don't set their own. Options: `claude`, `codex`, `script`. See [adapters.md](adapters.md).
 
+## lang
+
+The language of agent texts that PipeSpec generates: `en` (default) or `ru`. Set by `init`, changed by `pipespec settings`.
+
+## Changing settings later
+
+```bash
+pipespec settings                       # a menu: language, agent CLI, model
+pipespec settings --model gpt-6-luna    # the same without the menu
+```
+
+- **Agent CLI** rewrites `runtime:` and creates the new CLI's native config in every agent that has no `runtime:` of its own.
+- **Model** is written into each of those agents' native config (`settings.json` or `config.toml`).
+- **Language** rewrites `lang:`, translates the lines of `pipespec.yaml` that init wrote, and translates `AGENT.md` files and checklists only if you have not edited them. Edited files are kept and listed.
+
+Without a terminal, `pipespec settings` prints the current settings.
+
 ## agents
 
 Every agent is a folder `pipespec/agents/<name>/` plus an entry here. They must match: `flow validate` complains about a folder without an entry and an entry without a folder.

@@ -120,7 +120,7 @@ cd your-project
 pipespec init
 ```
 
-It asks four questions with an arrow-key menu: the language of agent instructions (English or Russian), the agent CLI, its default model, and whether to start from an example flow or an empty config. In scripts, answer with flags: `pipespec init --lang ru --runtime codex --model gpt-6-luna --no-input`.
+It asks four questions with an arrow-key menu: the language of agent instructions (English or Russian), the agent CLI, its default model, and whether to start from an example flow or an empty config. In scripts, answer with flags: `pipespec init --lang ru --runtime codex --model gpt-6-luna --no-input`. Changed your mind later? `pipespec settings` opens the same menu.
 
 Point the developer's gate at a real check in `pipespec/pipespec.yaml`, then:
 
