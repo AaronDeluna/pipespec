@@ -93,3 +93,36 @@ func TestInteractiveDecideLater(t *testing.T) {
 		})
 	}
 }
+
+func TestRunWithoutIDRunsAllTasks(t *testing.T) {
+	p, rec := setupProject(t)
+	for _, id := range []string{"A-1", "B-2"} {
+		dir := filepath.Join(p.TasksDir(), id)
+		os.MkdirAll(dir, 0o755)
+		os.WriteFile(filepath.Join(dir, task.DescriptionFile), []byte("task "+id), 0o644)
+	}
+	root := NewRoot()
+	var out bytes.Buffer
+	root.SetOut(&out)
+	root.SetArgs([]string{"-C", p.Root, "run", "--no-input", "--no-bus"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	if !strings.Contains(text, "Tasks to run: A-1, B-2") || len(rec.prompts["plan"]) != 2 {
+		t.Fatalf("both tasks should start:\n%s", text)
+	}
+	for _, id := range []string{"A-1", "B-2"} {
+		tk, err := task.Open(p.TasksDir(), id)
+		if err != nil || tk.Status.State != task.WaitingApproval {
+			t.Errorf("%s: %v %v", id, tk, err)
+		}
+	}
+
+	root = NewRoot()
+	root.SetOut(&out)
+	root.SetArgs([]string{"-C", p.Root, "run", "-m", "text"})
+	if err := root.Execute(); err == nil {
+		t.Error("-m without an id must fail")
+	}
+}

@@ -239,3 +239,40 @@ func List(tasksDir string) ([]*Task, error) {
 	}
 	return tasks, nil
 }
+
+// Queue returns what `pipespec run` without an id should take, sorted by id:
+// new task folders that have only task.md, and active tasks that are running
+// or wait for approval. Escalated tasks are returned apart: a human has to
+// look at them first, so they run only when named explicitly.
+func Queue(tasksDir string) (ready, escalated []string, err error) {
+	entries, err := os.ReadDir(tasksDir)
+	if os.IsNotExist(err) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, e := range entries {
+		id := e.Name()
+		if !e.IsDir() || id == ArchiveDir || CheckID(id) != nil {
+			continue
+		}
+		if !Exists(tasksDir, id) {
+			if _, err := os.Stat(filepath.Join(tasksDir, id, DescriptionFile)); err == nil {
+				ready = append(ready, id) // a new task, described but never started
+			}
+			continue
+		}
+		t, err := Open(tasksDir, id)
+		if err != nil {
+			return nil, nil, err
+		}
+		switch t.Status.State {
+		case Running, WaitingApproval:
+			ready = append(ready, id)
+		case Escalated:
+			escalated = append(escalated, id)
+		}
+	}
+	return ready, escalated, nil
+}

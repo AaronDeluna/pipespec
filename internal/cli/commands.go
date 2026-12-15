@@ -74,21 +74,27 @@ func newRunCmd(opts *options) *cobra.Command {
 	var from, text string
 	var noBus, noInput bool
 	cmd := &cobra.Command{
-		Use:   "run <task-id>",
-		Short: "Start a new task or continue one",
-		Long: "Runs a task through the flow, or continues it from where it stopped.\n" +
+		Use:   "run [task-id]",
+		Short: "Run one task, or every task in pipespec/tasks",
+		Long: "With a task id: starts that task or continues it from where it stopped.\n" +
 			"A new task's description comes from --from, -m or an existing pipespec/tasks/<id>/task.md.\n\n" +
+			"Without an id: runs every task in pipespec/tasks one after another. That is\n" +
+			"new folders with only a task.md, tasks in progress and tasks waiting for approval.\n" +
+			"Escalated tasks are skipped: fix the cause and run them by id.\n\n" +
 			"When a step waits for a human, run shows its result and asks you to accept it,\n" +
 			"send it back with a note, or decide later. When an agent wants to do something\n" +
 			"its settings do not allow (Claude Code), run asks you to allow or deny it.\n" +
 			"Use --no-input to never ask: human gates stop and wait, other actions are denied.",
-		Example: "  pipespec run PVATF-123 --from ticket.md\n  pipespec run PVATF-123",
-		Args:    cobra.ExactArgs(1),
+		Example: "  pipespec run                              # every task in pipespec/tasks\n" +
+			"  pipespec run PVATF-123 --from ticket.md   # a new task\n" +
+			"  pipespec run PVATF-123                    # continue one task",
+		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			p, err := opts.validProject()
 			if err != nil {
 				return err
 			}
+			out := cmd.OutOrStdout()
 			desc := text
 			if from != "" {
 				data, err := os.ReadFile(from)
@@ -97,32 +103,72 @@ func newRunCmd(opts *options) *cobra.Command {
 				}
 				desc = string(data)
 			}
-			r := runner.New(p, cmd.OutOrStdout())
+
+			ids := args
+			if len(args) == 0 {
+				if desc != "" {
+					return errors.New("--from and -m create a new task, give it an id: pipespec run <task-id> --from ...")
+				}
+				var escalated []string
+				if ids, escalated, err = task.Queue(p.TasksDir()); err != nil {
+					return err
+				}
+				for _, id := range escalated {
+					fmt.Fprintf(out, "skip %s: escalated, fix it and run: pipespec run %s\n", id, id)
+				}
+				if len(ids) == 0 {
+					fmt.Fprintln(out, "Nothing to run. Start a task: pipespec run <task-id> --from ticket.md")
+					fmt.Fprintln(out, "or put a task.md into pipespec/tasks/<task-id>/ and run again.")
+					return nil
+				}
+				fmt.Fprintf(out, "Tasks to run: %s\n", strings.Join(ids, ", "))
+			}
+
+			r := runner.New(p, out)
 			if !noBus {
 				if r.BusCommand, err = os.Executable(); err != nil {
 					return err
 				}
 			}
-			var state task.State
-			if !noInput && isTerminal(os.Stdin) {
-				in := bufio.NewReader(cmd.InOrStdin())
+			interactive := !noInput && isTerminal(os.Stdin)
+			var in *bufio.Reader
+			if interactive {
+				in = bufio.NewReader(cmd.InOrStdin())
 				if r.BusCommand != "" { // permission requests travel through the bus
-					broker, err := permit.Listen(newTerminalDecider(in, cmd.OutOrStdout()).Decide)
+					broker, err := permit.Listen(newTerminalDecider(in, out).Decide)
 					if err != nil {
 						return err
 					}
 					defer broker.Close()
 					r.PermitAddr = broker.Addr()
 				}
-				state, err = runInteractive(cmd.Context(), p, r, args[0], desc, in, cmd.OutOrStdout())
-			} else {
-				state, err = r.Run(cmd.Context(), args[0], desc)
 			}
-			if err != nil {
-				return err
+
+			escalated := 0
+			for _, id := range ids {
+				if len(ids) > 1 {
+					fmt.Fprintf(out, "\n━━ %s %s\n", id, strings.Repeat("━", max(0, 56-len(id))))
+				}
+				var state task.State
+				if interactive {
+					state, err = runInteractive(cmd.Context(), p, r, id, desc, in, out)
+				} else {
+					state, err = r.Run(cmd.Context(), id, desc)
+				}
+				if err != nil {
+					if len(ids) == 1 || cmd.Context().Err() != nil {
+						return err
+					}
+					fmt.Fprintf(out, "✗ %s: %v\n", id, err)
+					escalated++
+					continue
+				}
+				if state == task.Escalated {
+					escalated++
+				}
 			}
-			if state == task.Escalated {
-				return &ExitError{Code: 2, Msg: "task escalated"}
+			if escalated > 0 {
+				return &ExitError{Code: 2, Msg: "some tasks need a human"}
 			}
 			return nil
 		},
