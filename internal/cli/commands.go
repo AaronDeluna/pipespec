@@ -21,26 +21,51 @@ import (
 )
 
 func newInitCmd(opts *options) *cobra.Command {
-	var runtime string
+	var o scaffold.Options
+	var noInput bool
 	cmd := &cobra.Command{
 		Use:   "init",
-		Short: "Create pipespec/ with an example flow",
-		Args:  cobra.NoArgs,
+		Short: "Create pipespec/: pick a language, agent CLI, model and setup",
+		Long: "Creates pipespec/ in the project. In a terminal it asks a few questions:\n" +
+			"the language of agent instructions, the agent CLI, its default model, and\n" +
+			"whether to start from an example flow or an empty config.\n" +
+			"Flags answer the questions up front; --no-input takes defaults for the rest.",
+		Example: "  pipespec init\n" +
+			"  pipespec init --lang ru --runtime codex --model gpt-6-luna\n" +
+			"  pipespec init --runtime claude --empty --no-input",
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			out := cmd.OutOrStdout()
+			ask := map[string]bool{}
+			for _, f := range []string{"lang", "runtime", "model", "empty"} {
+				ask[f] = !cmd.Flags().Changed(f)
+			}
+			color := false
+			if !noInput && isTerminal(os.Stdin) && (ask["lang"] || ask["runtime"] || ask["model"] || ask["empty"]) {
+				t := newTUI(os.Stdin, out)
+				color = t.s.on
+				if err := askInit(t, &o, ask); err != nil {
+					if errors.Is(err, errCancelled) {
+						fmt.Fprintln(out, "Cancelled, nothing created.")
+						return nil
+					}
+					return err
+				}
+			}
 			dir := filepath.Join(opts.dir, flow.DirName)
-			created, err := scaffold.Init(dir, runtime)
+			created, err := scaffold.Init(dir, o)
 			if err != nil {
 				return err
 			}
-			out := cmd.OutOrStdout()
-			for _, f := range created {
-				fmt.Fprintln(out, "  +", f)
-			}
-			fmt.Fprintf(out, "\nDone. Edit the flow in %s and check it: pipespec flow validate\n", filepath.Join(flow.DirName, flow.ConfigFile))
+			printInitDone(out, style{on: color}, o, created)
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&runtime, "runtime", "claude", "agent runtime: "+strings.Join(scaffold.Runtimes, ", "))
+	cmd.Flags().StringVar(&o.Lang, "lang", "en", "language of agent instructions and comments: "+strings.Join(scaffold.Languages, ", "))
+	cmd.Flags().StringVar(&o.Runtime, "runtime", "claude", "agent CLI: "+strings.Join(scaffold.Runtimes, ", "))
+	cmd.Flags().StringVar(&o.Model, "model", "", "default model of the agents (empty: the CLI's own default)")
+	cmd.Flags().BoolVar(&o.Empty, "empty", false, "only a commented pipespec.yaml, no example agents")
+	cmd.Flags().BoolVar(&noInput, "no-input", false, "do not ask, use flags and defaults")
 	return cmd
 }
 

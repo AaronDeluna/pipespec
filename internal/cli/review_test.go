@@ -126,3 +126,18 @@ func TestRunWithoutIDRunsAllTasks(t *testing.T) {
 		t.Error("-m without an id must fail")
 	}
 }
+
+func TestInitWithFlags(t *testing.T) {
+	root := t.TempDir()
+	cmd := NewRoot()
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	cmd.SetArgs([]string{"-C", root, "init", "--lang", "ru", "--runtime", "codex", "--model", "gpt-6-luna", "--no-input"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := os.ReadFile(filepath.Join(root, "pipespec/agents/reviewer/config.toml"))
+	if !strings.Contains(string(cfg), `model = "gpt-6-luna"`) || !strings.Contains(out.String(), "PipeSpec настроен") {
+		t.Errorf("config:\n%s\noutput:\n%s", cfg, out.String())
+	}
+}
