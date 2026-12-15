@@ -37,12 +37,13 @@ $ pipespec init
   + pipespec/checklists/review.md
 
 $ pipespec run PVATF-123 --from ticket.md
-● task PVATF-123 created
+● task PVATF-123 created: ~/your-project/pipespec/tasks/PVATF-123
 → step 1/3 analyst (attempt 1)
   gate: waiting for a human
 ⏸ step 1 (analyst) waits for approval: pipespec approve PVATF-123
 
 $ pipespec approve PVATF-123 && pipespec run PVATF-123
+✓ approved. Next: pipespec run PVATF-123
 → step 2/3 developer (attempt 1)
   gate: ./gradlew test
   ✗ `./gradlew test`: exit 1
@@ -55,14 +56,13 @@ $ pipespec approve PVATF-123 && pipespec run PVATF-123
   ✗ judge: FAIL no test for the empty list case
   ← returned to step 2 developer
 → step 2/3 developer (attempt 1)
+  gate: ./gradlew test
   ✓ `./gradlew test`: exit 0
 → step 3/3 reviewer (attempt 1)
+  gate: judge by checklists/review.md
   ✓ judge: PASS
 ✓ task PVATF-123 done
 ```
-
-> [!NOTE]
-> The output above is translated. The CLI currently speaks Russian; English output is on the roadmap.
 
 <details>
 <summary><strong>What does a task folder look like?</strong></summary>
@@ -213,7 +213,7 @@ Each agent is a folder: `pipespec/agents/<name>/` with `AGENT.md` (the role) and
 | `script` | any executable, no LLM | ✅ |
 | `gigacode` | GigaCode | 🚧 planned |
 
-Adding a CLI means writing one adapter. See [adapters](docs/adapters.md).
+Adding a CLI means writing one adapter. See [adapters](docs/eng/adapters.md).
 
 ## Why PipeSpec?
 
@@ -239,13 +239,13 @@ PipeSpec splits the work into narrow stages with hard checks between them:
 
 ## Docs
 
-→ **[pipespec.yaml](docs/config.md)**: the full format, gates, validation<br>
-→ **[How a task runs](docs/how-it-works.md)**: retries, returns, task folder, the bus<br>
-→ **[Adapters](docs/adapters.md)**: Claude Code, Codex, script, adding your own<br>
-→ **[Decisions](docs/decisions.md)**: what's decided and what's still open<br>
+→ **[pipespec.yaml](docs/eng/config.md)**: the full format, gates, validation<br>
+→ **[How a task runs](docs/eng/how-it-works.md)**: retries, returns, task folder, the bus<br>
+→ **[Adapters](docs/eng/adapters.md)**: Claude Code, Codex, script, adding your own<br>
+→ **[Decisions](docs/eng/decisions.md)**: what's decided and what's still open<br>
 → **[Contributing](CONTRIBUTING.md)**: build, test, commit rules, releases
 
-> Docs are in Russian for now. English is on the roadmap.
+🇷🇺 Документация на русском: [docs/ru](docs/ru/config.md).
 
 ## Status
 
@@ -257,12 +257,12 @@ PipeSpec is an early MVP. What works today and what's next:
 - [x] Agent bus over MCP: `ask` earlier stages, typed messages in files
 - [x] Claude Code, Codex and script adapters
 - [x] One binary for Linux, macOS and Windows; install script with checksum check
+- [x] English CLI output and docs, Russian docs alongside
 - [ ] GigaCode adapter
 - [ ] Full agent isolation (own config dir per CLI)
 - [ ] `orchestrated` mode: a lead agent routes tasks within the same rails
 - [ ] Named pipelines per task type
 - [ ] `pipespec watch` daemon and TUI dashboard
-- [ ] English CLI output and docs
 
 ## Contributing
 

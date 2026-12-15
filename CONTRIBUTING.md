@@ -1,54 +1,58 @@
-# Разработка PipeSpec
+# Contributing to PipeSpec
 
-## Сборка и тесты
+## Build and test
 
 ```bash
 make build     # bin/pipespec
-make test      # все тесты, без сети и без LLM
+make test      # all tests, no network, no LLM
 make vet
-make vendor    # после изменения зависимостей
+make vendor    # after changing dependencies
 ```
 
-Зависимости лежат в `vendor/`, чтобы проект собирался в закрытом контуре без интернета. Новую зависимость добавляем, только если без неё никак.
+Dependencies live in `vendor/` so the project builds in an air-gapped network. Add a new dependency only when there is no way around it.
 
-## Устройство
+## Layout
 
 ```
-cmd/pipespec/       точка входа
+cmd/pipespec/       entry point
 internal/
-  cli/              команды; только разбор флагов и вызовы пакетов ниже
-  flow/             pipespec.yaml: разбор и validate
-  agent/            папка агента
-  runner/           ведёт задачу по шагам
-  gate/             shell и judge гейты
-  adapter/          запуск CLI: claude, codex, script
-  task/             папка задачи и status.yaml
+  cli/              commands: parse flags, call the packages below
+  flow/             pipespec.yaml: parsing and validate
+  agent/            the agent folder
+  runner/           moves a task through the steps
+  gate/             shell and judge gates
+  adapter/          starts CLIs: claude, codex, script
+  task/             the task folder and status.yaml
   trace/            trace.jsonl
-  bus/              сообщения между агентами и MCP-сервер
-  scaffold/         шаблоны для init (go:embed)
+  bus/              agent messages and the MCP server
+  scaffold/         init templates (go:embed)
+docs/
+  eng/              documentation in English
+  ru/               the same in Russian
 ```
 
-Правила:
+Rules:
 
-- Раннер не знает про конкретные CLI. Всё, что специфично для CLI, — в адаптере.
-- Состояние задачи меняется только через `task.Apply`. Он же пишет событие в `trace.jsonl`.
-- PipeSpec сам никогда не ходит в сеть.
-- Код и идентификаторы — на английском. Сообщения пользователю и документация — на русском.
+- The runner knows nothing about specific CLIs. Everything CLI-specific goes into an adapter.
+- Task state changes only through `task.Apply`. It also writes the event to `trace.jsonl`.
+- PipeSpec itself never goes to the network.
+- Code, CLI output, prompts and templates are in English.
+- Docs exist in two languages. When you change `docs/eng`, update `docs/ru` too.
 
-Интеграционные тесты раннера (`internal/runner/runner_test.go`) работают с фейковым адаптером: он пишет `handoff.md` вместо LLM. Новое поведение раннера покрываем там же.
+The runner's integration tests (`internal/runner/runner_test.go`) use a fake adapter that writes `handoff.md` instead of an LLM. Cover new runner behavior there.
 
-## Коммиты
+## Commits
 
-Одна строка: `<тип>: <что сделано>`. По-английски, в повелительном наклонении, без точки в конце.
+One line: `<type>: <what was done>`. English, imperative mood, no trailing period.
 
-| Тип | Когда |
+| Type | When |
 |---|---|
-| `feat` | новый функционал |
-| `fix` | исправление ошибки |
-| `docs` | документация |
-| `refactor` | переделка без изменения поведения |
-| `test` | тесты |
-| `chore` | всё прочее: сборка, зависимости, конфиги |
+| `feat` | new functionality |
+| `fix` | a bug fix |
+| `docs` | documentation |
+| `refactor` | a change that does not alter behavior |
+| `test` | tests |
+| `chore` | everything else: build, dependencies, configs |
 
 ```
 feat: add judge gate
@@ -56,11 +60,11 @@ fix: keep retry counter after reject
 chore: vendor dependencies
 ```
 
-Без приписок вроде `Co-Authored-By` и «Generated with …».
+No trailers like `Co-Authored-By` or "Generated with …".
 
-## Ветки
+## Branches
 
-Основная ветка — `master`. Работа идёт в ветках `<тип>/<коротко-через-дефис>`:
+The main branch is `master`. Work happens in `<type>/<short-kebab-name>` branches:
 
 ```
 feat/gigacode-adapter
@@ -68,11 +72,11 @@ fix/retry-counter
 docs/bus-limits
 ```
 
-## Релиз
+## Release
 
 ```bash
 git tag v0.1.0
 git push origin v0.1.0
 ```
 
-GitHub Actions прогонит тесты, соберёт бинари под все платформы с `SHA256SUMS` и опубликует релиз. После этого `install.sh` сразу ставит новую версию.
+GitHub Actions runs the tests, builds binaries for every platform with `SHA256SUMS` and publishes the release. `install.sh` picks up the new version right away.
