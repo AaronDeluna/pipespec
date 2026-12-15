@@ -70,12 +70,14 @@ func newFlowCmd(opts *options) *cobra.Command {
 
 func newRunCmd(opts *options) *cobra.Command {
 	var from, text string
-	var noBus bool
+	var noBus, noInput bool
 	cmd := &cobra.Command{
 		Use:   "run <task-id>",
 		Short: "Start a new task or continue one",
 		Long: "Runs a task through the flow, or continues it from where it stopped.\n" +
-			"A new task's description comes from --from, -m or an existing pipespec/tasks/<id>/task.md.",
+			"A new task's description comes from --from, -m or an existing pipespec/tasks/<id>/task.md.\n\n" +
+			"When a step waits for a human, run shows its result and asks you to accept it,\n" +
+			"send it back with a note, or decide later. Use --no-input to only stop and wait.",
 		Example: "  pipespec run PVATF-123 --from ticket.md\n  pipespec run PVATF-123",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -97,7 +99,12 @@ func newRunCmd(opts *options) *cobra.Command {
 					return err
 				}
 			}
-			state, err := r.Run(cmd.Context(), args[0], desc)
+			var state task.State
+			if !noInput && isTerminal(os.Stdin) {
+				state, err = runInteractive(cmd.Context(), p, r, args[0], desc, cmd.InOrStdin(), cmd.OutOrStdout())
+			} else {
+				state, err = r.Run(cmd.Context(), args[0], desc)
+			}
 			if err != nil {
 				return err
 			}
@@ -110,19 +117,23 @@ func newRunCmd(opts *options) *cobra.Command {
 	cmd.Flags().StringVar(&from, "from", "", "file with the new task's description")
 	cmd.Flags().StringVarP(&text, "message", "m", "", "new task's description as text")
 	cmd.Flags().BoolVar(&noBus, "no-bus", false, "do not attach the bus (ask tool) to agents")
+	cmd.Flags().BoolVar(&noInput, "no-input", false, "never ask in the terminal, just stop at human gates (for CI)")
 	cmd.MarkFlagsMutuallyExclusive("from", "message")
 	return cmd
 }
 
 func newStatusCmd(opts *options) *cobra.Command {
 	return &cobra.Command{
-		Use:   "status <task-id>",
-		Short: "Show where a task is now",
-		Args:  cobra.ExactArgs(1),
+		Use:   "status [task-id]",
+		Short: "Show where a task is now, or list active tasks",
+		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			p, err := opts.project()
 			if err != nil {
 				return err
+			}
+			if len(args) == 0 {
+				return listTasks(cmd, p)
 			}
 			t, err := task.Open(p.TasksDir(), args[0])
 			if err != nil {
@@ -229,6 +240,23 @@ func newArchiveCmd(opts *options) *cobra.Command {
 			return nil
 		},
 	}
+}
+
+func listTasks(cmd *cobra.Command, p *flow.Project) error {
+	tasks, err := task.List(p.TasksDir())
+	if err != nil {
+		return err
+	}
+	out := cmd.OutOrStdout()
+	if len(tasks) == 0 {
+		fmt.Fprintln(out, "No active tasks. Start one: pipespec run <task-id> --from ticket.md")
+		return nil
+	}
+	for _, t := range tasks {
+		s := t.Status
+		fmt.Fprintf(out, "%-14s step %d %-12s %s\n", t.ID, s.Step, s.Agent, stateText(s.State))
+	}
+	return nil
 }
 
 func printTrace(cmd *cobra.Command, events []trace.Event) {
