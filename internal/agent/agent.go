@@ -1,5 +1,5 @@
 // Package agent describes an agent package: a folder under pipespec/agents/
-// with AGENT.md, the native config of its CLI, skills and subagents.
+// with AGENT.md and the native config of its CLI.
 //
 // PipeSpec does not interpret the folder beyond AGENT.md. Everything else
 // belongs to the agent's CLI, and the runtime adapter decides how to mount it.

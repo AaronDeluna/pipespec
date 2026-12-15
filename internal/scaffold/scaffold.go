@@ -98,15 +98,8 @@ func Init(dir, runtime string) ([]string, error) {
 				return nil, err
 			}
 		}
-		if runtime != "script" {
-			for _, sub := range []string{"skills", "subagents"} {
-				if err := write(path.Join("agents", a, sub, ".gitkeep"), nil, 0o644); err != nil {
-					return nil, err
-				}
-			}
-		}
 	}
-	if err := write("tasks/.gitkeep", nil, 0o644); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "tasks"), 0o755); err != nil {
 		return nil, err
 	}
 	return created, nil

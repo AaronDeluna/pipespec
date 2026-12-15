@@ -95,7 +95,7 @@ Finished tasks move to `tasks/archive/<yyyy-mm>/` automatically.
 </p>
 
 - **A flow is a file.** You describe stages, gates and transitions in `pipespec/pipespec.yaml`. It lives in git next to your code.
-- **Each stage runs its own agent.** A separate headless CLI process (Claude Code, Codex, …) with its own instructions, settings and skills. It sees the task and the previous stage's `handoff.md`, nothing else.
+- **Each stage runs its own agent.** A separate headless CLI process (Claude Code, Codex, …) with its own instructions and settings. It sees the task and the previous stage's `handoff.md`, nothing else.
 - **Gates decide.** A shell command (`./gradlew test`), an LLM judge with a checklist, or you.
 - **Failures have a route.** Retry the stage, send the task back with notes (`on_fail`), or stop and call a human.
 - **Agents talk only through the bus.** A stage can `ask` an earlier one a question over MCP. No free chat.
