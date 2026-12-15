@@ -1,107 +1,269 @@
-# PipeSpec
+<p align="center">
+  <a href="https://github.com/AaronDeluna/pipespec">
+    <img src="assets/banner.svg" alt="PipeSpec — design the pipeline once, let AI agents ride it" width="100%">
+  </a>
+</p>
 
-PipeSpec ведёт задачу через цепочку ИИ-агентов, которую заранее спроектировал человек.
+<p align="center">
+  <a href="https://github.com/AaronDeluna/pipespec/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/AaronDeluna/pipespec/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/AaronDeluna/pipespec/releases"><img alt="Release" src="https://img.shields.io/github/v/release/AaronDeluna/pipespec?style=flat-square&include_prereleases"></a>
+  <img alt="Go" src="https://img.shields.io/github/go-mod/go-version/AaronDeluna/pipespec?style=flat-square">
+  <img alt="Single binary" src="https://img.shields.io/badge/install-single%20binary-5eead4?style=flat-square">
+  <img alt="Zero network" src="https://img.shields.io/badge/network-zero-818cf8?style=flat-square">
+</p>
 
-Каждый этап выполняет свой изолированный агент. В конце этапа стоит гейт: команда, судья по чек-листу или человек. Если гейт не пройден, задача повторяется, возвращается на шаг назад или уходит к человеку. Всё, что происходит, записывается в папку задачи.
+<p align="center">
+  <b>OpenSpec describes <i>what</i> to build.<br>PipeSpec describes <i>how</i> a task travels through AI agents until it's done.</b>
+</p>
 
-> OpenSpec описывает, **что** строить. PipeSpec описывает, **как** задача проходит через агентов до состояния «готово».
+Our philosophy:
 
-Методология называется **APD — Agent Pipeline Development**.
+```text
+→ humans design the route, not the LLM
+→ gates decide, not "the model thinks it looks fine"
+→ one narrow agent per stage, not one agent that does everything
+→ every step is traced, nothing happens off the record
+→ one binary, zero network: works in air-gapped environments
+```
 
-## Установка
+## See it in action
 
-PipeSpec — один бинарь без зависимостей: ни Go, ни Node, ни Python не нужны.
+```text
+$ pipespec init
+  + pipespec/pipespec.yaml
+  + pipespec/agents/analyst/AGENT.md
+  + pipespec/agents/developer/AGENT.md
+  + pipespec/agents/reviewer/AGENT.md
+  + pipespec/checklists/review.md
 
-**macOS и Linux — одной командой:**
+$ pipespec run PVATF-123 --from ticket.md
+● task PVATF-123 created
+→ step 1/3 analyst (attempt 1)
+  gate: waiting for a human
+⏸ step 1 (analyst) waits for approval: pipespec approve PVATF-123
+
+$ pipespec approve PVATF-123 && pipespec run PVATF-123
+→ step 2/3 developer (attempt 1)
+  gate: ./gradlew test
+  ✗ `./gradlew test`: exit 1
+  ↻ retry (1 of 3)
+→ step 2/3 developer (attempt 2)
+  gate: ./gradlew test
+  ✓ `./gradlew test`: exit 0
+→ step 3/3 reviewer (attempt 1)
+  gate: judge by checklists/review.md
+  ✗ judge: FAIL no test for the empty list case
+  ← returned to step 2 developer
+→ step 2/3 developer (attempt 1)
+  ✓ `./gradlew test`: exit 0
+→ step 3/3 reviewer (attempt 1)
+  ✓ judge: PASS
+✓ task PVATF-123 done
+```
+
+> [!NOTE]
+> The output above is translated. The CLI currently speaks Russian; English output is on the roadmap.
+
+<details>
+<summary><strong>What does a task folder look like?</strong></summary>
+
+Everything an agent saw, did and was told lives next to your code, in git:
+
+```text
+pipespec/tasks/PVATF-123/
+├── task.md              # the task
+├── status.yaml          # where it is now
+├── trace.jsonl          # full history: steps, gates, tokens
+├── 01-analyst/
+│   ├── prompt.md        # exactly what the agent received
+│   ├── agent.log        # raw CLI output
+│   └── handoff.md       # the result, passed to the next stage
+├── 02-developer/
+│   ├── gate.log         # why the gate failed
+│   └── failure.md       # what the agent was told to fix
+└── messages/            # agent ↔ agent questions and answers
+```
+
+Finished tasks move to `tasks/archive/<yyyy-mm>/` automatically.
+
+</details>
+
+## How it works
+
+<p align="center">
+  <img src="assets/pipeline.svg" alt="A task goes analyst → developer → reviewer, each stage ends with a gate" width="100%">
+</p>
+
+- **A flow is a file.** You describe stages, gates and transitions in `pipespec/pipespec.yaml`. It lives in git next to your code.
+- **Each stage runs its own agent.** A separate headless CLI process (Claude Code, Codex, …) with its own instructions, settings and skills. It sees the task and the previous stage's `handoff.md`, nothing else.
+- **Gates decide.** A shell command (`./gradlew test`), an LLM judge with a checklist, or you.
+- **Failures have a route.** Retry the stage, send the task back with notes (`on_fail`), or stop and call a human.
+- **Agents talk only through the bus.** A stage can `ask` an earlier one a question over MCP. No free chat.
+
+## Quick Start
+
+Install PipeSpec. On macOS or Linux:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/AaronDeluna/pipespec/master/install.sh | sh
 ```
 
-Скрипт скачает бинарь последнего релиза под твою систему, сверит SHA256 и положит его в `~/.local/bin`. Если этой папки нет в `PATH`, он подскажет, как её добавить.
+Then go to your project and create a flow:
 
-Настройки скрипта:
+```bash
+cd your-project
+pipespec init
+```
 
-| Переменная | Зачем |
-|---|---|
-| `PIPESPEC_VERSION=v0.1.0` | поставить конкретную версию |
-| `PIPESPEC_INSTALL_DIR=/usr/local/bin` | поставить в другую папку |
-| `PIPESPEC_BASE_URL=https://nexus.corp/pipespec` | качать с внутреннего зеркала |
+Point the developer's gate at a real check in `pipespec/pipespec.yaml`, then:
 
-**Windows и закрытый контур — вручную.** На странице [Releases](https://github.com/AaronDeluna/pipespec/releases) скачай `pipespec-<os>-<arch>` и `SHA256SUMS`, сверь сумму и положи бинарь в любую папку из `PATH`. На Windows переименуй его в `pipespec.exe`.
+```bash
+pipespec flow validate
+pipespec run PVATF-123 --from ticket.md
+```
 
-**Через Go** (если он есть, нужен 1.25+):
+When a stage waits for you:
+
+```bash
+pipespec approve PVATF-123                  # accept
+pipespec reject  PVATF-123 -m "why not"     # send back with your notes
+pipespec run     PVATF-123                  # continue
+```
+
+Keep an eye on it:
+
+```bash
+pipespec status PVATF-123                   # where is it now
+pipespec trace  PVATF-123                   # full history with tokens
+```
+
+> [!TIP]
+> Want to try it without spending tokens? `pipespec init --runtime script` creates stub agents that finish in a second, so you can walk the whole flow first.
+
+<details>
+<summary><strong>Other ways to install</strong></summary>
+
+**Specific version or folder:**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/AaronDeluna/pipespec/master/install.sh \
+  | PIPESPEC_VERSION=v0.1.0 PIPESPEC_INSTALL_DIR=/usr/local/bin sh
+```
+
+**From an internal mirror** (Nexus, Artifactory) that hosts the release files:
+
+```bash
+curl -fsSL https://nexus.corp/pipespec/install.sh | PIPESPEC_BASE_URL=https://nexus.corp/pipespec sh
+```
+
+**Windows or air-gapped:** download `pipespec-<os>-<arch>` and `SHA256SUMS` from [Releases](https://github.com/AaronDeluna/pipespec/releases), check the sum, put the binary on your `PATH`.
+
+**With Go 1.25+:**
 
 ```bash
 go install github.com/AaronDeluna/pipespec/cmd/pipespec@latest
 ```
 
-Бинарь ляжет в `~/go/bin`. Если `pipespec` не находится, добавь папку в `PATH`:
+If `pipespec` is not found afterwards, add `~/go/bin` to your `PATH`.
 
-```bash
-echo 'export PATH="$HOME/go/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
-```
-
-**Из исходников** (сеть не нужна, зависимости лежат в `vendor/`):
+**From source, offline** (dependencies are vendored):
 
 ```bash
 make build        # → bin/pipespec
-make release      # бинари под все платформы + SHA256SUMS → dist/
+make release      # all platforms + SHA256SUMS → dist/
 ```
 
-Проверка: `pipespec --version`. Удобный алиас: `alias pspec=pipespec` (не `ps` — это системная команда).
+</details>
 
-## Быстрый старт
-
-```bash
-pipespec init                          # создаёт pipespec/ с примером флоу
-pipespec flow validate                 # проверяет конфиг и папки агентов
-pipespec run PVATF-123 --from ticket.md
-```
-
-Задача пойдёт по шагам. Если шаг ждёт человека:
-
-```bash
-pipespec approve PVATF-123             # принять
-pipespec reject PVATF-123 -m "причина" # вернуть агенту с замечанием
-pipespec run PVATF-123                 # продолжить
-```
-
-Посмотреть, что происходит:
-
-```bash
-pipespec status PVATF-123              # где задача сейчас
-pipespec trace PVATF-123               # вся история: шаги, гейты, токены
-```
-
-Попробовать без LLM: `pipespec init --runtime script`. Агенты будут скриптами-заглушками.
-
-## Как выглядит флоу
+## The flow file
 
 ```yaml
-runtime: claude
+runtime: claude                     # default agent CLI
 
 agents:
-  analyst:   { description: Разбирает задачу и пишет план }
-  developer: { description: Пишет код по плану }
-  reviewer:  { description: Проверяет результат }
+  analyst:
+    description: Breaks the task down and writes the plan
+  developer:
+    description: Writes code and tests
+  reviewer:
+    description: Checks the diff against MR rules
+    runtime: codex                  # per-agent override
 
 flows:
   pipeline:
     - analyst:
-        gate: human                       # ждать апрува человека
+        gate: human                 # wait for `pipespec approve`
     - developer:
-        gate: ./gradlew test              # пройдено, если команда вернула 0
+        gate: ./gradlew test        # passes on exit code 0
         retry: 3
+        timeout: 30m
     - reviewer:
         gate: { judge: checklists/review.md }
-        on_fail: developer                # не принято → назад разработчику
+        on_fail: developer          # rejected → back to the developer, with notes
 ```
 
-## Документация
+Each agent is a folder: `pipespec/agents/<name>/` with `AGENT.md` (the role) and the native config of its CLI (`settings.json` for Claude Code). Copy the folder to another project, and the agent comes with it.
 
-- [Формат pipespec.yaml](docs/config.md)
-- [Как идёт задача](docs/how-it-works.md): шаги, ретраи, возвраты, папка задачи, шина
-- [Адаптеры агентов](docs/adapters.md): Claude Code, Codex, script
-- [Принятые решения и открытые вопросы](docs/decisions.md)
-- [Как участвовать в разработке](CONTRIBUTING.md)
+## Supported agents
+
+| Runtime | CLI | Status |
+|---|---|---|
+| `claude` | [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | ✅ |
+| `codex` | [Codex CLI](https://github.com/openai/codex) | ✅ |
+| `script` | any executable, no LLM | ✅ |
+| `gigacode` | GigaCode | 🚧 planned |
+
+Adding a CLI means writing one adapter. See [adapters](docs/adapters.md).
+
+## Why PipeSpec?
+
+One agent that does everything drifts: halfway through the task it forgets the rules, and you can't tell which part went wrong. Weaker models, such as corporate ones behind an API without fine-tuning, drift even more.
+
+PipeSpec splits the work into narrow stages with hard checks between them:
+
+- **Predictable.** A narrow task plus a strict gate leaves little room to drift.
+- **Debuggable.** Every prompt, output, gate result and token is on disk. You see exactly which stage broke.
+- **Repeatable.** Tasks of one kind take the same route every time.
+- **Portable.** Agents are folders. Reuse them across projects and flows.
+- **Enterprise-friendly.** One static binary. No runtime, no telemetry, no network calls of its own.
+
+### How we compare
+
+**vs. [OpenSpec](https://github.com/Fission-AI/OpenSpec)** — a great flow of *artifacts* (proposal → specs → tasks), all done by one agent. PipeSpec is a flow of *agents*: every stage has its own isolated agent and a gate. They work well together: OpenSpec for the what, PipeSpec for the how.
+
+**vs. Claude Code Agent Teams** — a lead agent decides on the fly who does what. In PipeSpec a human designs the route up front, and it's versioned in git.
+
+**vs. [orca](https://github.com/VirtusLab/orca)** — deterministic AI flows written in Scala code. PipeSpec flows are declarative YAML, agents are portable packages, and the bus has explicit rules.
+
+**vs. one big prompt** — works until it doesn't, and then you don't know why.
+
+## Docs
+
+→ **[pipespec.yaml](docs/config.md)**: the full format, gates, validation<br>
+→ **[How a task runs](docs/how-it-works.md)**: retries, returns, task folder, the bus<br>
+→ **[Adapters](docs/adapters.md)**: Claude Code, Codex, script, adding your own<br>
+→ **[Decisions](docs/decisions.md)**: what's decided and what's still open<br>
+→ **[Contributing](CONTRIBUTING.md)**: build, test, commit rules, releases
+
+> Docs are in Russian for now. English is on the roadmap.
+
+## Status
+
+PipeSpec is an early MVP. What works today and what's next:
+
+- [x] `init`, `flow validate`, `run`, `approve`, `reject`, `status`, `trace`, `archive`
+- [x] `pipeline` mode with retries, `on_fail` returns, timeouts and escalation
+- [x] `shell`, `judge` and `human` gates
+- [x] Agent bus over MCP: `ask` earlier stages, typed messages in files
+- [x] Claude Code, Codex and script adapters
+- [x] One binary for Linux, macOS and Windows; install script with checksum check
+- [ ] GigaCode adapter
+- [ ] Full agent isolation (own config dir per CLI)
+- [ ] `orchestrated` mode: a lead agent routes tasks within the same rails
+- [ ] Named pipelines per task type
+- [ ] `pipespec watch` daemon and TUI dashboard
+- [ ] English CLI output and docs
+
+## Contributing
+
+Issues and ideas are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for how to build, test and name commits.
