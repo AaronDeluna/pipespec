@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"io"
@@ -56,7 +57,7 @@ func TestInteractiveRejectThenAccept(t *testing.T) {
 	p, rec := setupProject(t)
 	var out bytes.Buffer
 	in := strings.NewReader("\nx\nn\n\nadd a rollback\ny\n")
-	state, err := runInteractive(context.Background(), p, runner.New(p, io.Discard), "T-1", "do it", in, &out)
+	state, err := runInteractive(context.Background(), p, runner.New(p, io.Discard), "T-1", "do it", bufio.NewReader(in), &out)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +80,7 @@ func TestInteractiveDecideLater(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			p, _ := setupProject(t)
 			var out bytes.Buffer
-			state, err := runInteractive(context.Background(), p, runner.New(p, io.Discard), "T-2", "do it", strings.NewReader(input), &out)
+			state, err := runInteractive(context.Background(), p, runner.New(p, io.Discard), "T-2", "do it", bufio.NewReader(strings.NewReader(input)), &out)
 			if err != nil {
 				t.Fatal(err)
 			}

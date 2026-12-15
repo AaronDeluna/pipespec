@@ -20,8 +20,7 @@ const previewLines = 40
 // runInteractive runs the task and, whenever a step waits for a human,
 // shows its result and asks right in the terminal. It returns when the task
 // is done, escalated, or the person chooses to decide later.
-func runInteractive(ctx context.Context, p *flow.Project, r *runner.Runner, id, desc string, in io.Reader, out io.Writer) (task.State, error) {
-	reader := bufio.NewReader(in)
+func runInteractive(ctx context.Context, p *flow.Project, r *runner.Runner, id, desc string, reader *bufio.Reader, out io.Writer) (task.State, error) {
 	for {
 		state, err := r.Run(ctx, id, desc)
 		desc = "" // only the first run may create the task
