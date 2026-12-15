@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"text/template"
 )
@@ -20,14 +21,34 @@ var templates embed.FS
 // Runtimes init can generate agent folders for.
 var Runtimes = []string{"claude", "codex", "script"}
 
+// Languages of the generated texts: agent instructions, checklists, comments.
+var Languages = []string{"en", "ru"}
+
 // exampleAgents are the agents of the example flow.
 var exampleAgents = []string{"analyst", "developer", "reviewer"}
 
-// Init creates dir (usually <project>/pipespec) with an example flow for the
-// given runtime. It refuses to touch an existing pipespec.yaml.
-func Init(dir, runtime string) ([]string, error) {
-	if !known(runtime) {
-		return nil, fmt.Errorf("unknown runtime %q, available: %s", runtime, strings.Join(Runtimes, ", "))
+// Options say what init generates.
+type Options struct {
+	Lang    string // en or ru
+	Runtime string // claude, codex or script
+	Model   string // written into each agent's native config; "" keeps the CLI default
+	Empty   bool   // no example agents and flow, only a commented pipespec.yaml
+}
+
+// Init creates dir (usually <project>/pipespec). It refuses to touch an
+// existing pipespec.yaml.
+func Init(dir string, o Options) ([]string, error) {
+	if o.Lang == "" {
+		o.Lang = "en"
+	}
+	if !slices.Contains(Runtimes, o.Runtime) {
+		return nil, fmt.Errorf("unknown runtime %q, available: %s", o.Runtime, strings.Join(Runtimes, ", "))
+	}
+	if !slices.Contains(Languages, o.Lang) {
+		return nil, fmt.Errorf("unknown language %q, available: %s", o.Lang, strings.Join(Languages, ", "))
+	}
+	if o.Runtime == "script" {
+		o.Model = "" // no LLM, no model
 	}
 	if _, err := os.Stat(filepath.Join(dir, "pipespec.yaml")); err == nil {
 		return nil, fmt.Errorf("%s already exists", filepath.Join(dir, "pipespec.yaml"))
@@ -45,56 +66,86 @@ func Init(dir, runtime string) ([]string, error) {
 		created = append(created, filepath.ToSlash(filepath.Join(filepath.Base(dir), rel)))
 		return nil
 	}
+	data := map[string]any{
+		"Runtime":   o.Runtime,
+		"Model":     o.Model,
+		"Ru":        o.Lang == "ru",
+		"ModelHint": modelHint(o),
+	}
+	render := func(name string) ([]byte, error) {
+		t, err := template.ParseFS(templates, name)
+		if err != nil {
+			return nil, err
+		}
+		var b bytes.Buffer
+		err = t.Execute(&b, data)
+		return b.Bytes(), err
+	}
 
-	// pipespec.yaml
-	tmpl, err := template.ParseFS(templates, "templates/pipespec.yaml.tmpl")
+	langDir := path.Join("templates", o.Lang)
+	if o.Empty {
+		cfg, err := render(path.Join(langDir, "empty.yaml.tmpl"))
+		if err != nil {
+			return nil, err
+		}
+		if err := write("pipespec.yaml", cfg, 0o644); err != nil {
+			return nil, err
+		}
+		for _, d := range []string{"agents", "tasks"} {
+			if err := os.MkdirAll(filepath.Join(dir, d), 0o755); err != nil {
+				return nil, err
+			}
+		}
+		return created, nil
+	}
+
+	cfg, err := render(path.Join(langDir, "pipespec.yaml.tmpl"))
 	if err != nil {
 		return nil, err
 	}
-	var cfg bytes.Buffer
-	if err := tmpl.Execute(&cfg, map[string]string{"Runtime": runtime}); err != nil {
-		return nil, err
-	}
-	if err := write("pipespec.yaml", cfg.Bytes(), 0o644); err != nil {
+	if err := write("pipespec.yaml", cfg, 0o644); err != nil {
 		return nil, err
 	}
 
-	// Shared files: AGENT.md of each agent and checklists.
-	err = fs.WalkDir(templates, "templates", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+	// Texts in the chosen language: AGENT.md of each agent and checklists.
+	err = fs.WalkDir(templates, langDir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || strings.HasSuffix(p, ".tmpl") {
 			return err
 		}
-		rel := strings.TrimPrefix(p, "templates/")
-		if strings.HasPrefix(rel, "runtime/") || strings.HasSuffix(rel, ".tmpl") {
-			return nil
-		}
-		data, err := templates.ReadFile(p)
+		b, err := templates.ReadFile(p)
 		if err != nil {
 			return err
 		}
-		return write(rel, data, 0o644)
+		return write(strings.TrimPrefix(p, langDir+"/"), b, 0o644)
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	// Runtime files and empty skill folders in every agent.
-	runtimeDir := path.Join("templates/runtime", runtime)
+	// The runtime's native config in every agent, with the chosen model.
+	runtimeDir := path.Join("templates/runtime", o.Runtime)
 	entries, err := templates.ReadDir(runtimeDir)
 	if err != nil {
 		return nil, err
 	}
 	for _, a := range exampleAgents {
 		for _, e := range entries {
-			data, err := templates.ReadFile(path.Join(runtimeDir, e.Name()))
+			name := e.Name()
+			var b []byte
+			if strings.HasSuffix(name, ".tmpl") {
+				name = strings.TrimSuffix(name, ".tmpl")
+				b, err = render(path.Join(runtimeDir, e.Name()))
+			} else {
+				b, err = templates.ReadFile(path.Join(runtimeDir, name))
+			}
 			if err != nil {
 				return nil, err
 			}
 			mode := os.FileMode(0o644)
-			if e.Name() == "run" {
+			if name == "run" {
 				mode = 0o755
 			}
-			if err := write(path.Join("agents", a, e.Name()), data, mode); err != nil {
+			if err := write(path.Join("agents", a, name), b, mode); err != nil {
 				return nil, err
 			}
 		}
@@ -105,11 +156,20 @@ func Init(dir, runtime string) ([]string, error) {
 	return created, nil
 }
 
-func known(runtime string) bool {
-	for _, r := range Runtimes {
-		if r == runtime {
-			return true
+// modelHint says where the model goes in an agent folder, for the empty config.
+func modelHint(o Options) string {
+	ru := o.Lang == "ru"
+	switch o.Runtime {
+	case "claude":
+		if ru {
+			return `Укажи её в agents/<имя>/settings.json: "model": "` + o.Model + `"`
 		}
+		return `Set it in agents/<name>/settings.json: "model": "` + o.Model + `"`
+	case "codex":
+		if ru {
+			return `Укажи её в agents/<имя>/config.toml: model = "` + o.Model + `"`
+		}
+		return `Set it in agents/<name>/config.toml: model = "` + o.Model + `"`
 	}
-	return false
+	return ""
 }

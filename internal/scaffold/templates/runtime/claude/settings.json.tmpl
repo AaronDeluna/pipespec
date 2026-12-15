@@ -1,5 +1,7 @@
 {
-  "model": "sonnet",
+{{- if .Model}}
+  "model": "{{.Model}}",
+{{- end}}
   "permissions": {
     "allow": ["Read", "Edit", "Write", "Glob", "Grep"],
     "defaultMode": "acceptEdits"

@@ -1,0 +1,30 @@
+# Конфиг PipeSpec. Формат: https://github.com/AaronDeluna/pipespec/blob/master/docs/ru/config.md
+runtime: {{.Runtime}}
+
+agents:
+  analyst:
+    description: Разбирает задачу и пишет план
+  developer:
+    description: Делает изменения по плану
+  reviewer:
+    description: Проверяет результат по чек-листу
+
+flows:
+  pipeline:
+    - analyst:
+        gate: human
+    - developer:
+{{- if eq .Runtime "script"}}
+        gate: test -s "$PIPESPEC_HANDOFF"
+{{- else}}
+        gate: ./gradlew test        # замени на свою проверку: сборка, тесты, линтер
+{{- end}}
+        retry: 2
+        timeout: 30m
+    - reviewer:
+{{- if eq .Runtime "script"}}
+        gate: test -s "$PIPESPEC_HANDOFF"
+{{- else}}
+        gate: { judge: checklists/review.md }
+{{- end}}
+        on_fail: developer

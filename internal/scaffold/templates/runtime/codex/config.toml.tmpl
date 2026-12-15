@@ -1,0 +1,9 @@
+{{- if .Ru -}}
+# Настройки Codex для этого агента поверх ~/.codex/config.toml.
+# Только ключи верхнего уровня (можно через точку): каждая строка уходит в codex exec -c key=value.
+{{- else -}}
+# Codex settings for this agent, on top of your ~/.codex/config.toml.
+# Top-level keys only (dotted keys work): each line is passed as codex exec -c key=value.
+{{- end}}
+{{if .Model}}model = "{{.Model}}"{{else}}# model = "gpt-6-luna"{{end}}
+# model_reasoning_effort = "low"

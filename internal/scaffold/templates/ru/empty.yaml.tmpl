@@ -1,0 +1,16 @@
+# Конфиг PipeSpec. Формат: https://github.com/AaronDeluna/pipespec/blob/master/docs/ru/config.md
+runtime: {{.Runtime}}
+{{- if .Model}}
+# Модель для агентов: {{.Model}}. {{.ModelHint}}
+{{- end}}
+
+# Каждая папка из agents/ должна быть описана здесь, и наоборот.
+agents:
+  # analyst:
+  #   description: Разбирает задачу и пишет план
+
+# Ровно один из режимов: pipeline (маршрут задаёшь ты) или orchestrated.
+flows:
+  # pipeline:
+  #   - analyst:
+  #       gate: human              # или shell-команда, или { judge: checklists/x.md }
