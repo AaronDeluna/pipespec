@@ -12,7 +12,7 @@ import (
 // Codex has no flag for a system prompt, so AGENT.md is put in front of the
 // prompt. Codex keeps auth in CODEX_HOME, so the adapter does not move it to
 // the agent folder yet: the agent uses the user's Codex config (see
-// docs/adapters.md). The binary can be overridden with PIPESPEC_CODEX_BIN.
+// docs/eng/adapters.md). The binary can be overridden with PIPESPEC_CODEX_BIN.
 type Codex struct{}
 
 func (Codex) Run(ctx context.Context, req Request) (Result, error) {

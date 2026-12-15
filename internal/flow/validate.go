@@ -66,30 +66,30 @@ func (v *validator) warnf(format string, args ...any) {
 func (v *validator) agents() {
 	dirs, err := agent.ListDirs(filepath.Join(v.p.Dir, AgentsDir))
 	if err != nil {
-		v.errorf("agents: не удалось прочитать папку agents/: %v", err)
+		v.errorf("agents: cannot read agents/: %v", err)
 	}
 	onDisk := map[string]bool{}
 	for _, d := range dirs {
 		onDisk[d] = true
 		if _, ok := v.cfg.Agents[d]; !ok {
-			v.errorf("agents: папка agents/%s есть, но агент не описан в %s", d, ConfigFile)
+			v.errorf("agents: folder agents/%s exists, but the agent is not in %s", d, ConfigFile)
 		}
 	}
 
 	for _, name := range v.cfg.AgentNames() {
 		if !onDisk[name] {
-			v.errorf("agents: агент %s описан в %s, но папки agents/%s нет", name, ConfigFile, name)
+			v.errorf("agents: agent %s is in %s, but there is no agents/%s folder", name, ConfigFile, name)
 			continue
 		}
 		if _, err := os.Stat(filepath.Join(v.p.Dir, AgentsDir, name, agent.InstructionsFile)); err != nil {
-			v.warnf("agents: у агента %s нет %s — он получит только задачу и handoff", name, agent.InstructionsFile)
+			v.warnf("agents: agent %s has no %s, it will get only the task and the handoff", name, agent.InstructionsFile)
 		}
 		rt := v.cfg.RuntimeOf(name)
 		switch {
 		case rt == "":
-			v.errorf("agents: у агента %s не указан runtime, и нет runtime по умолчанию", name)
+			v.errorf("agents: agent %s has no runtime and there is no default runtime", name)
 		case !v.hasAdapter(rt):
-			v.errorf("agents: для рантайма %q (агент %s) нет адаптера", rt, name)
+			v.errorf("agents: no adapter for runtime %q (agent %s)", rt, name)
 		}
 	}
 }
@@ -98,13 +98,13 @@ func (v *validator) flows() {
 	f := v.cfg.Flows
 	switch {
 	case f == nil:
-		v.errorf("flows: флоу не описан — добавь блок flows в %s", ConfigFile)
+		v.errorf("flows: no flow defined, add a flows block to %s", ConfigFile)
 		return
 	case f.hasPipeline && f.Orchestrated != nil:
-		v.errorf("flows: указаны и pipeline, и orchestrated — выбери один режим")
+		v.errorf("flows: both pipeline and orchestrated are set, pick one mode")
 		return
 	case !f.hasPipeline && f.Orchestrated == nil:
-		v.errorf("flows: не указан ни pipeline, ни orchestrated")
+		v.errorf("flows: neither pipeline nor orchestrated is set")
 		return
 	case f.hasPipeline:
 		v.pipeline(f.Pipeline)
@@ -115,7 +115,7 @@ func (v *validator) flows() {
 
 func (v *validator) pipeline(steps []Step) {
 	if len(steps) == 0 {
-		v.errorf("pipeline: нет ни одного шага")
+		v.errorf("pipeline: no steps")
 		return
 	}
 	inPipeline := map[string]bool{}
@@ -123,23 +123,23 @@ func (v *validator) pipeline(steps []Step) {
 		inPipeline[s.Agent] = true
 	}
 	for _, s := range steps {
-		where := fmt.Sprintf("pipeline (строка %d)", s.Line)
+		where := fmt.Sprintf("pipeline (line %d)", s.Line)
 		if _, ok := v.cfg.Agents[s.Agent]; !ok {
-			v.errorf("%s: агент %s не описан в agents", where, s.Agent)
+			v.errorf("%s: agent %s is not in agents", where, s.Agent)
 		}
 		if s.Retry < 0 {
-			v.errorf("%s: у шага %s retry меньше нуля", where, s.Agent)
+			v.errorf("%s: step %s has a negative retry", where, s.Agent)
 		}
 		if s.OnFail != "" {
 			switch {
 			case s.OnFail == s.Agent:
-				v.errorf("%s: on_fail шага %s указывает на него самого — для повтора используй retry", where, s.Agent)
+				v.errorf("%s: on_fail of step %s points to itself, use retry to repeat a step", where, s.Agent)
 			case !inPipeline[s.OnFail]:
-				v.errorf("%s: on_fail шага %s указывает на %s, но такого шага нет в pipeline", where, s.Agent, s.OnFail)
+				v.errorf("%s: on_fail of step %s points to %s, but there is no such step in the pipeline", where, s.Agent, s.OnFail)
 			}
 		}
 		if s.Gate == nil {
-			v.warnf("pipeline: у шага %s нет гейта", s.Agent)
+			v.warnf("pipeline: step %s has no gate", s.Agent)
 			continue
 		}
 		if s.Gate.Kind == GateJudge {
@@ -151,9 +151,9 @@ func (v *validator) pipeline(steps []Step) {
 func (v *validator) judge(s Step) {
 	g := s.Gate
 	if g.Checklist == "" {
-		v.errorf("pipeline: у шага %s judge-гейт без чек-листа", s.Agent)
+		v.errorf("pipeline: step %s has a judge gate without a checklist", s.Agent)
 	} else if _, err := os.Stat(filepath.Join(v.p.Dir, g.Checklist)); err != nil {
-		v.errorf("pipeline: у шага %s чек-лист %s не найден (путь считается от папки pipespec/)", s.Agent, g.Checklist)
+		v.errorf("pipeline: step %s: checklist %s not found (the path is relative to pipespec/)", s.Agent, g.Checklist)
 	}
 	rt := g.Runtime
 	if rt == "" {
@@ -161,27 +161,27 @@ func (v *validator) judge(s Step) {
 	}
 	switch {
 	case rt == "":
-		v.errorf("pipeline: у judge-гейта шага %s не задан runtime, и нет runtime по умолчанию", s.Agent)
+		v.errorf("pipeline: the judge gate of step %s has no runtime and there is no default runtime", s.Agent)
 	case !v.hasAdapter(rt):
-		v.errorf("pipeline: для рантайма %q (judge-гейт шага %s) нет адаптера", rt, s.Agent)
+		v.errorf("pipeline: no adapter for runtime %q (judge gate of step %s)", rt, s.Agent)
 	}
 }
 
 func (v *validator) orchestrated(o *Orchestrated) {
 	if o.Orchestrator == "" {
-		v.errorf("orchestrated: не указан orchestrator")
+		v.errorf("orchestrated: orchestrator is not set")
 	} else if _, ok := v.cfg.Agents[o.Orchestrator]; !ok {
-		v.errorf("orchestrated: оркестратор %s не описан в agents", o.Orchestrator)
+		v.errorf("orchestrated: orchestrator %s is not in agents", o.Orchestrator)
 	}
 	for _, d := range o.Delegates {
 		if _, ok := v.cfg.Agents[d]; !ok {
-			v.errorf("orchestrated: делегат %s не описан в agents", d)
+			v.errorf("orchestrated: delegate %s is not in agents", d)
 		}
 		if d == o.Orchestrator {
-			v.errorf("orchestrated: оркестратор %s не может быть своим делегатом", d)
+			v.errorf("orchestrated: orchestrator %s cannot be its own delegate", d)
 		}
 	}
 	if o.Limits.MaxSteps <= 0 {
-		v.warnf("orchestrated: не задан limits.max_steps — оркестратор может крутиться бесконечно")
+		v.warnf("orchestrated: limits.max_steps is not set, the orchestrator may loop forever")
 	}
 }

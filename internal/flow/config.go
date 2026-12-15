@@ -110,7 +110,7 @@ func Parse(data []byte) (*Config, error) {
 // UnmarshalYAML reads `flows:` and remembers which blocks were present.
 func (f *Flows) UnmarshalYAML(n *yaml.Node) error {
 	if n.Kind != yaml.MappingNode {
-		return errAt(n, "flows: ожидается блок pipeline или orchestrated")
+		return errAt(n, "flows: expected a pipeline or orchestrated block")
 	}
 	f.line = n.Line
 	for i := 0; i < len(n.Content); i += 2 {
@@ -137,7 +137,7 @@ func (f *Flows) UnmarshalYAML(n *yaml.Node) error {
 				return err
 			}
 		default:
-			return errAt(key, "flows: неизвестный ключ %q (допустимы pipeline и orchestrated)", key.Value)
+			return errAt(key, "flows: unknown key %q (allowed: pipeline, orchestrated)", key.Value)
 		}
 	}
 	return nil
@@ -153,7 +153,7 @@ func (s *Step) UnmarshalYAML(n *yaml.Node) error {
 		return nil
 	case yaml.MappingNode:
 		if len(n.Content) != 2 {
-			return errAt(n, "шаг пайплайна должен называть ровно одного агента")
+			return errAt(n, "a pipeline step must name exactly one agent")
 		}
 		s.Agent = n.Content[0].Value
 		opts := n.Content[1]
@@ -161,11 +161,11 @@ func (s *Step) UnmarshalYAML(n *yaml.Node) error {
 			return nil
 		}
 		if opts.Kind != yaml.MappingNode {
-			return errAt(opts, "шаг %s: ожидаются настройки gate, retry, on_fail, timeout", s.Agent)
+			return errAt(opts, "step %s: expected settings gate, retry, on_fail, timeout", s.Agent)
 		}
 		return s.decodeOptions(opts)
 	default:
-		return errAt(n, "шаг пайплайна: ожидается имя агента")
+		return errAt(n, "pipeline step: expected an agent name")
 	}
 }
 
@@ -180,18 +180,18 @@ func (s *Step) decodeOptions(n *yaml.Node) error {
 			}
 		case "retry":
 			if err := val.Decode(&s.Retry); err != nil {
-				return errAt(val, "шаг %s: retry должен быть числом", s.Agent)
+				return errAt(val, "step %s: retry must be a number", s.Agent)
 			}
 		case "on_fail":
 			s.OnFail = val.Value
 		case "timeout":
 			d, err := time.ParseDuration(val.Value)
 			if err != nil {
-				return errAt(val, "шаг %s: timeout %q не похож на длительность (примеры: 30m, 1h)", s.Agent, val.Value)
+				return errAt(val, "step %s: timeout %q is not a duration (examples: 30m, 1h)", s.Agent, val.Value)
 			}
 			s.Timeout = d
 		default:
-			return errAt(key, "шаг %s: неизвестный ключ %q (допустимы gate, retry, on_fail, timeout)", s.Agent, key.Value)
+			return errAt(key, "step %s: unknown key %q (allowed: gate, retry, on_fail, timeout)", s.Agent, key.Value)
 		}
 	}
 	return nil
@@ -206,7 +206,7 @@ func (g *Gate) UnmarshalYAML(n *yaml.Node) error {
 	switch n.Kind {
 	case yaml.ScalarNode:
 		if strings.TrimSpace(n.Value) == "" {
-			return errAt(n, "gate: пустое значение")
+			return errAt(n, "gate: empty value")
 		}
 		if n.Value == "human" {
 			g.Kind = GateHuman
@@ -225,22 +225,22 @@ func (g *Gate) UnmarshalYAML(n *yaml.Node) error {
 			case "runtime":
 				g.Runtime = val.Value
 			default:
-				return errAt(key, "gate: неизвестный ключ %q (допустимы judge и runtime)", key.Value)
+				return errAt(key, "gate: unknown key %q (allowed: judge, runtime)", key.Value)
 			}
 		}
 		if g.Kind != GateJudge {
-			return errAt(n, "gate: в блочной записи нужен ключ judge")
+			return errAt(n, "gate: the block form needs a judge key")
 		}
 		return nil
 	default:
-		return errAt(n, "gate: ожидается human, shell-команда или {judge: <чек-лист>}")
+		return errAt(n, "gate: expected human, a shell command or {judge: <checklist>}")
 	}
 }
 
 // checkKeys reports the first key of a mapping that is not in allowed.
 func checkKeys(n *yaml.Node, where string, allowed ...string) error {
 	if n.Kind != yaml.MappingNode {
-		return errAt(n, "%s: ожидается блок с ключами %s", where, strings.Join(allowed, ", "))
+		return errAt(n, "%s: expected a block with keys %s", where, strings.Join(allowed, ", "))
 	}
 	for i := 0; i < len(n.Content); i += 2 {
 		key := n.Content[i]
@@ -249,12 +249,12 @@ func checkKeys(n *yaml.Node, where string, allowed ...string) error {
 			ok = ok || key.Value == a
 		}
 		if !ok {
-			return errAt(key, "%s: неизвестный ключ %q (допустимы %s)", where, key.Value, strings.Join(allowed, ", "))
+			return errAt(key, "%s: unknown key %q (allowed: %s)", where, key.Value, strings.Join(allowed, ", "))
 		}
 	}
 	return nil
 }
 
 func errAt(n *yaml.Node, format string, args ...any) error {
-	return fmt.Errorf("строка %d: %s", n.Line, fmt.Sprintf(format, args...))
+	return fmt.Errorf("line %d: %s", n.Line, fmt.Sprintf(format, args...))
 }

@@ -9,7 +9,7 @@ import (
 )
 
 // Default limits. Where they will live in pipespec.yaml is an open question,
-// see docs/decisions.md.
+// see docs/eng/decisions.md.
 const (
 	MaxQuestionsPerStage = 5
 	MaxAskDepth          = 2
@@ -37,8 +37,8 @@ type Server struct {
 
 // AskInput is the input of the ask tool.
 type AskInput struct {
-	To       string `json:"to" jsonschema:"имя агента предыдущего этапа"`
-	Question string `json:"question" jsonschema:"вопрос, понятный без контекста твоего этапа"`
+	To       string `json:"to" jsonschema:"name of an agent from an earlier stage"`
+	Question string `json:"question" jsonschema:"a question that makes sense without the context of your stage"`
 }
 
 // AskOutput is the result of the ask tool.
@@ -64,15 +64,15 @@ func (s *Server) Serve(ctx context.Context, version string) error {
 	srv := mcp.NewServer(&mcp.Implementation{Name: "pipespec-bus", Version: version}, nil)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "ask",
-		Description: "Задать вопрос агенту одного из предыдущих этапов. " +
-			"Он ответит, опираясь на свой handoff. Используй, только если без ответа нельзя продолжить.",
+		Description: "Ask the agent of an earlier stage a question. " +
+			"It answers based on its own handoff. Use it only when you cannot continue without the answer.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in AskInput) (*mcp.CallToolResult, AskOutput, error) {
 		answer, err := s.Ask(ctx, in.To, in.Question)
 		return nil, AskOutput{Answer: answer}, err
 	})
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "read_inbox",
-		Description: "Прочитать сообщения, адресованные тебе.",
+		Description: "Read the messages addressed to you.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, InboxOutput, error) {
 		msgs, err := s.Store.Inbox(s.Asker.Agent)
 		out := InboxOutput{Messages: []InboxMessage{}}
@@ -96,7 +96,7 @@ func (s *Server) Ask(ctx context.Context, to, question string) (string, error) {
 	}
 	answer, err := s.Answer(ctx, to, question, s.Asker)
 	if err != nil {
-		return "", fmt.Errorf("агент %s не смог ответить: %w", to, err)
+		return "", fmt.Errorf("agent %s could not answer: %w", to, err)
 	}
 	_, err = s.Store.Append(Message{Type: Answer, From: to, To: s.Asker.Agent, ReplyTo: q.ID, Body: answer})
 	return answer, err
@@ -106,7 +106,7 @@ func (s *Server) Ask(ctx context.Context, to, question string) (string, error) {
 // limits.
 func (s *Server) CheckAsk(to string) error {
 	if s.Asker.Depth >= MaxAskDepth {
-		return fmt.Errorf("достигнута максимальная глубина вопросов (%d): ответь сам, опираясь на то, что знаешь", MaxAskDepth)
+		return fmt.Errorf("question depth limit reached (%d): answer yourself with what you know", MaxAskDepth)
 	}
 	allowed := s.Pipeline
 	if s.Asker.Step-1 < len(allowed) {
@@ -118,9 +118,9 @@ func (s *Server) CheckAsk(to string) error {
 	}
 	if !ok {
 		if len(allowed) == 0 {
-			return fmt.Errorf("на первом этапе спрашивать некого")
+			return fmt.Errorf("there is no one to ask at the first stage")
 		}
-		return fmt.Errorf("спрашивать можно только предыдущие этапы: %s", strings.Join(unique(allowed), ", "))
+		return fmt.Errorf("you can only ask earlier stages: %s", strings.Join(unique(allowed), ", "))
 	}
 	msgs, err := s.Store.List()
 	if err != nil {
@@ -133,7 +133,7 @@ func (s *Server) CheckAsk(to string) error {
 		}
 	}
 	if asked >= MaxQuestionsPerStage {
-		return fmt.Errorf("лимит вопросов на этап исчерпан (%d)", MaxQuestionsPerStage)
+		return fmt.Errorf("question limit per stage reached (%d)", MaxQuestionsPerStage)
 	}
 	return nil
 }

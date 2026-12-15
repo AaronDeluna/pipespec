@@ -19,13 +19,13 @@ fail() { echo "pipespec install: $*" >&2; exit 1; }
 case "$(uname -s)" in
   Darwin) os=darwin ;;
   Linux) os=linux ;;
-  *) fail "ОС $(uname -s) не поддерживается скриптом. Скачай бинарь вручную: https://github.com/$REPO/releases" ;;
+  *) fail "$(uname -s) is not supported by this script. Download the binary manually: https://github.com/$REPO/releases" ;;
 esac
 
 case "$(uname -m)" in
   x86_64 | amd64) arch=amd64 ;;
   arm64 | aarch64) arch=arm64 ;;
-  *) fail "архитектура $(uname -m) не поддерживается" ;;
+  *) fail "architecture $(uname -m) is not supported" ;;
 esac
 
 if [ -n "${PIPESPEC_BASE_URL:-}" ]; then
@@ -44,36 +44,36 @@ download() { # url dest
   elif command -v wget >/dev/null 2>&1; then
     wget -q "$1" -O "$2"
   else
-    fail "нужен curl или wget"
+    fail "curl or wget is required"
   fi
 }
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-echo "Скачиваю $file ($VERSION)…"
-download "$base/$file" "$tmp/$file" || fail "не удалось скачать $base/$file"
-download "$base/SHA256SUMS" "$tmp/SHA256SUMS" || fail "не удалось скачать SHA256SUMS"
+echo "Downloading $file ($VERSION)…"
+download "$base/$file" "$tmp/$file" || fail "failed to download $base/$file"
+download "$base/SHA256SUMS" "$tmp/SHA256SUMS" || fail "failed to download SHA256SUMS"
 
 expected="$(grep " $file\$" "$tmp/SHA256SUMS" | cut -d' ' -f1)"
-[ -n "$expected" ] || fail "в SHA256SUMS нет $file"
+[ -n "$expected" ] || fail "$file is missing from SHA256SUMS"
 if command -v sha256sum >/dev/null 2>&1; then
   actual="$(sha256sum "$tmp/$file" | cut -d' ' -f1)"
 else
   actual="$(shasum -a 256 "$tmp/$file" | cut -d' ' -f1)"
 fi
-[ "$expected" = "$actual" ] || fail "контрольная сумма не совпала, файл повреждён или подменён"
+[ "$expected" = "$actual" ] || fail "checksum mismatch: the file is corrupted or tampered with"
 
 mkdir -p "$INSTALL_DIR"
 chmod +x "$tmp/$file"
 mv "$tmp/$file" "$INSTALL_DIR/pipespec"
-echo "✓ установлен $INSTALL_DIR/pipespec"
+echo "✓ installed $INSTALL_DIR/pipespec"
 
 case ":$PATH:" in
   *":$INSTALL_DIR:"*) "$INSTALL_DIR/pipespec" --version ;;
   *)
     echo
-    echo "Папки $INSTALL_DIR нет в PATH. Добавь её:"
+    echo "$INSTALL_DIR is not on your PATH. Add it:"
     echo "  echo 'export PATH=\"$INSTALL_DIR:\$PATH\"' >> ~/.zshrc && source ~/.zshrc"
     ;;
 esac

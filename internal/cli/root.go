@@ -44,13 +44,13 @@ func NewRoot() *cobra.Command {
 	opts := &options{}
 	root := &cobra.Command{
 		Use:           "pipespec",
-		Short:         "Ведёт задачу по цепочке изолированных ИИ-агентов",
-		Long:          "PipeSpec ведёт задачу по флоу: цепочке изолированных агентов с гейтами на каждом шаге.\nФлоу описан в pipespec/pipespec.yaml.",
+		Short:         "Runs a task through a chain of isolated AI agents",
+		Long:          "PipeSpec runs a task through a flow: a chain of isolated agents with a gate after every step.\nThe flow is described in pipespec/pipespec.yaml.",
 		Version:       Version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.PersistentFlags().StringVarP(&opts.dir, "dir", "C", ".", "папка проекта (по умолчанию текущая)")
+	root.PersistentFlags().StringVarP(&opts.dir, "dir", "C", ".", "project folder (default: current)")
 
 	root.AddCommand(
 		newInitCmd(opts),
@@ -88,7 +88,7 @@ func (o *options) validProject() (*flow.Project, error) {
 				fmt.Fprintln(os.Stderr, i)
 			}
 		}
-		return nil, errors.New("конфиг с ошибками, подробнее: pipespec flow validate")
+		return nil, errors.New("config has errors, details: pipespec flow validate")
 	}
 	return p, nil
 }

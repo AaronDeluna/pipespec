@@ -27,10 +27,10 @@ var exampleAgents = []string{"analyst", "developer", "reviewer"}
 // given runtime. It refuses to touch an existing pipespec.yaml.
 func Init(dir, runtime string) ([]string, error) {
 	if !known(runtime) {
-		return nil, fmt.Errorf("неизвестный runtime %q, доступны: %s", runtime, strings.Join(Runtimes, ", "))
+		return nil, fmt.Errorf("unknown runtime %q, available: %s", runtime, strings.Join(Runtimes, ", "))
 	}
 	if _, err := os.Stat(filepath.Join(dir, "pipespec.yaml")); err == nil {
-		return nil, fmt.Errorf("%s уже существует", filepath.Join(dir, "pipespec.yaml"))
+		return nil, fmt.Errorf("%s already exists", filepath.Join(dir, "pipespec.yaml"))
 	}
 
 	var created []string

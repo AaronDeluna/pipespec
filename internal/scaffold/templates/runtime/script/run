@@ -1,11 +1,11 @@
 #!/bin/sh
-# Агент-заглушка без LLM: принимает промт на stdin и пишет handoff.md.
-# Замени на свою логику или поменяй runtime агента на claude или codex.
+# A stub agent without an LLM: takes the prompt on stdin and writes handoff.md.
+# Replace it with your own logic, or switch the agent's runtime to claude or codex.
 set -e
 cat > "$PIPESPEC_STAGE_DIR/prompt.received.md"
 cat > "$PIPESPEC_HANDOFF" <<HANDOFF
 # $PIPESPEC_AGENT
 
-Этап выполнен скриптом-заглушкой.
+Done by a stub script.
 HANDOFF
 echo "ok"

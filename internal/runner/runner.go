@@ -67,7 +67,7 @@ func (r *Runner) Run(ctx context.Context, id, description string) (task.State, e
 		return "", err
 	}
 	if t.Status.State == task.Escalated {
-		r.printf("↻ продолжаю после эскалации: %s\n", t.Status.Reason)
+		r.printf("↻ resuming after escalation: %s\n", t.Status.Reason)
 		err := t.Apply(trace.Event{Event: trace.Resumed, Step: t.Status.Step, Agent: t.Status.Agent}, func(s *task.Status) {
 			s.State, s.Attempt, s.Reason = task.Running, 0, ""
 		})
@@ -79,13 +79,13 @@ func (r *Runner) Run(ctx context.Context, id, description string) (task.State, e
 	for {
 		switch t.Status.State {
 		case task.Done:
-			r.printf("✓ задача %s выполнена\n", t.ID)
+			r.printf("✓ task %s done\n", t.ID)
 			return task.Done, nil
 		case task.WaitingApproval:
-			r.printf("⏸ шаг %d (%s) ждёт апрува: pipespec approve %s\n", t.Status.Step, t.Status.Agent, t.ID)
+			r.printf("⏸ step %d (%s) waits for approval: pipespec approve %s\n", t.Status.Step, t.Status.Agent, t.ID)
 			return task.WaitingApproval, nil
 		case task.Escalated:
-			r.printf("✗ эскалация: %s\n  после исправления запусти снова: pipespec run %s\n", t.Status.Reason, t.ID)
+			r.printf("✗ escalated: %s\n  fix it and run again: pipespec run %s\n", t.Status.Reason, t.ID)
 			return task.Escalated, nil
 		}
 		if err := r.runStep(ctx, t, steps); err != nil {
@@ -106,9 +106,9 @@ func (r *Runner) Approve(id string) error {
 		return err
 	}
 	if t.Status.State == task.Done {
-		r.printf("✓ апрув принят, задача %s выполнена\n", t.ID)
+		r.printf("✓ approved, task %s done\n", t.ID)
 	} else {
-		r.printf("✓ апрув принят. Дальше: pipespec run %s\n", t.ID)
+		r.printf("✓ approved. Next: pipespec run %s\n", t.ID)
 	}
 	return nil
 }
@@ -127,10 +127,10 @@ func (r *Runner) Reject(id, reason string) error {
 	if err != nil {
 		return err
 	}
-	if err := r.fail(t, steps, idx, "отклонено человеком", "Человек отклонил результат этапа:\n\n"+reason); err != nil {
+	if err := r.fail(t, steps, idx, "rejected by a human", "A human rejected the result of the stage:\n\n"+reason); err != nil {
 		return err
 	}
-	r.printf("✓ отклонено. Дальше: pipespec run %s\n", t.ID)
+	r.printf("✓ rejected. Next: pipespec run %s\n", t.ID)
 	return nil
 }
 
@@ -144,7 +144,7 @@ func (r *Runner) waitingTask(id string) ([]flow.Step, *task.Task, error) {
 		return nil, nil, err
 	}
 	if t.Status.State != task.WaitingApproval {
-		return nil, nil, fmt.Errorf("задача %s не ждёт апрува (состояние: %s)", id, t.Status.State)
+		return nil, nil, fmt.Errorf("task %s is not waiting for approval (state: %s)", id, t.Status.State)
 	}
 	return steps, t, nil
 }
@@ -153,11 +153,11 @@ func (r *Runner) pipeline() ([]flow.Step, error) {
 	f := r.Project.Config.Flows
 	switch {
 	case f == nil:
-		return nil, errors.New("флоу не описан, запусти `pipespec init`")
+		return nil, errors.New("no flow defined, run `pipespec init`")
 	case f.Orchestrated != nil && len(f.Pipeline) == 0:
-		return nil, errors.New("режим orchestrated пока не исполняется — в MVP работает только pipeline")
+		return nil, errors.New("orchestrated mode is not executed yet, only pipeline works in the MVP")
 	case len(f.Pipeline) == 0:
-		return nil, errors.New("в pipeline нет шагов")
+		return nil, errors.New("the pipeline has no steps")
 	}
 	return f.Pipeline, nil
 }
@@ -165,16 +165,16 @@ func (r *Runner) pipeline() ([]flow.Step, error) {
 func (r *Runner) openOrCreate(id, description string, steps []flow.Step) (*task.Task, error) {
 	if task.Exists(r.Project.TasksDir(), id) {
 		if description != "" {
-			return nil, fmt.Errorf("задача %s уже существует: описание можно задать только новой задаче", id)
+			return nil, fmt.Errorf("task %s already exists: a description can be given only to a new task", id)
 		}
 		return task.Open(r.Project.TasksDir(), id)
 	}
 	if _, err := task.Open(r.Project.TasksDir(), id); err == nil {
-		return nil, fmt.Errorf("задача %s уже в архиве", id)
+		return nil, fmt.Errorf("task %s is already archived", id)
 	}
 	t, err := task.Create(r.Project.TasksDir(), id, description, steps[0].Agent)
 	if err == nil {
-		r.printf("● задача %s создана: %s\n", id, t.Dir)
+		r.printf("● task %s created: %s\n", id, t.Dir)
 	}
 	return t, err
 }
@@ -194,7 +194,7 @@ func (r *Runner) runStep(ctx context.Context, t *task.Task, steps []flow.Step) e
 	if err := t.Apply(ev, func(s *task.Status) { s.Attempt = attempt }); err != nil {
 		return err
 	}
-	r.printf("→ шаг %d/%d %s (попытка %d)\n", idx+1, len(steps), ag.Name, attempt)
+	r.printf("→ step %d/%d %s (attempt %d)\n", idx+1, len(steps), ag.Name, attempt)
 
 	// Keep the previous attempt's handoff aside, so that a missing new one is noticed.
 	handoff := filepath.Join(stageDir, task.HandoffFile)
@@ -219,24 +219,24 @@ func (r *Runner) runStep(ctx context.Context, t *task.Task, steps []flow.Step) e
 		return ctx.Err() // interrupted by the user: the step will start again next time
 	}
 	if errors.Is(runErr, context.DeadlineExceeded) {
-		return r.escalate(t, fmt.Sprintf("шаг %s не уложился в timeout %s", ag.Name, step.Timeout))
+		return r.escalate(t, fmt.Sprintf("step %s exceeded timeout %s", ag.Name, step.Timeout))
 	}
 	if runErr != nil {
-		return r.escalate(t, fmt.Sprintf("агент %s не запустился: %v", ag.Name, runErr))
+		return r.escalate(t, fmt.Sprintf("agent %s failed to start: %v", ag.Name, runErr))
 	}
 
 	if res.ExitCode != 0 {
-		summary := "агент завершился с кодом " + strconv.Itoa(res.ExitCode)
+		summary := "agent exited with code " + strconv.Itoa(res.ExitCode)
 		if line := firstLine(strings.TrimSpace(res.Output)); line != "" {
 			summary += ": " + line
 		}
 		return r.failWith(t, steps, idx, trace.Event{Event: trace.GateFailed, Detail: summary}, summary,
-			"Прошлый запуск агента завершился с ошибкой. Лог: "+filepath.Join(stageDir, agentLog))
+			"The previous agent run failed. Log: "+filepath.Join(stageDir, agentLog))
 	}
 	if _, err := os.Stat(handoff); err != nil {
-		return r.failWith(t, steps, idx, trace.Event{Event: trace.GateFailed, Detail: "нет handoff.md"},
-			"агент не оставил handoff.md",
-			"В прошлый раз ты не записал "+handoff+". Без него этап не засчитывается.")
+		return r.failWith(t, steps, idx, trace.Event{Event: trace.GateFailed, Detail: "no handoff.md"},
+			"the agent left no handoff.md",
+			"Last time you did not write "+handoff+". Without it the stage does not count.")
 	}
 
 	return r.checkGate(ctx, t, steps, idx, stageDir)
@@ -247,7 +247,7 @@ func (r *Runner) checkGate(ctx context.Context, t *task.Task, steps []flow.Step,
 	g := step.Gate
 	passed := trace.Event{Event: trace.GatePassed, Step: idx + 1, Agent: step.Agent}
 	if g == nil {
-		passed.Detail = "без гейта"
+		passed.Detail = "no gate"
 		return r.advance(t, steps, idx, passed)
 	}
 
@@ -255,22 +255,22 @@ func (r *Runner) checkGate(ctx context.Context, t *task.Task, steps []flow.Step,
 	var err error
 	switch g.Kind {
 	case flow.GateHuman:
-		r.printf("  гейт: ждёт человека\n")
+		r.printf("  gate: waiting for a human\n")
 		return t.Apply(trace.Event{Event: trace.WaitingApproval, Step: idx + 1, Agent: step.Agent}, func(s *task.Status) {
 			s.State = task.WaitingApproval
 		})
 	case flow.GateShell:
-		r.printf("  гейт: %s\n", g.Command)
+		r.printf("  gate: %s\n", g.Command)
 		out, err = gate.Shell(ctx, g.Command, r.Project.Root, r.env(t, step.Agent, stageDir), filepath.Join(stageDir, gateLog))
 	case flow.GateJudge:
-		r.printf("  гейт: судья по %s\n", g.Checklist)
+		r.printf("  gate: judge by %s\n", g.Checklist)
 		out, err = r.judge(ctx, t, step, stageDir)
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 	if err != nil {
-		return r.escalate(t, fmt.Sprintf("гейт шага %s не выполнился: %v", step.Agent, err))
+		return r.escalate(t, fmt.Sprintf("the gate of step %s could not run: %v", step.Agent, err))
 	}
 	if out.Passed {
 		passed.Detail = out.Summary
@@ -287,7 +287,7 @@ func (r *Runner) judge(ctx context.Context, t *task.Task, step flow.Step, stageD
 	}
 	ad, ok := adapter.Lookup(rt)
 	if !ok {
-		return gate.Outcome{}, fmt.Errorf("нет адаптера для рантайма %q", rt)
+		return gate.Outcome{}, fmt.Errorf("no adapter for runtime %q", rt)
 	}
 	checklist, err := os.ReadFile(filepath.Join(r.Project.Dir, g.Checklist))
 	if err != nil {
@@ -336,7 +336,7 @@ func (r *Runner) advance(t *task.Task, steps []flow.Step, idx int, ev trace.Even
 	store := bus.Store{Dir: filepath.Join(t.Dir, task.MessagesDir)}
 	if _, err := store.Append(bus.Message{
 		Type: bus.Handoff, From: from, To: next, Stage: task.StageName(idx+1, from),
-		Body: "Итог этапа: " + t.Rel(handoff),
+		Body: "Stage result: " + t.Rel(handoff),
 	}); err != nil {
 		return err
 	}
@@ -365,25 +365,25 @@ func (r *Runner) fail(t *task.Task, steps []flow.Step, idx int, summary, details
 	step := steps[idx]
 	stageDir := t.StageDir(idx+1, step.Agent)
 	failure := filepath.Join(stageDir, failureFile)
-	text := fmt.Sprintf("# Этап %s не принят\n\n%s\n\n%s\n", step.Agent, summary, details)
+	text := fmt.Sprintf("# Stage %s not accepted\n\n%s\n\n%s\n", step.Agent, summary, details)
 	if err := os.WriteFile(failure, []byte(text), 0o644); err != nil {
 		return err
 	}
 
 	attempts := t.Status.Attempt
 	if attempts <= step.Retry {
-		r.printf("  ↻ повтор (%d из %d)\n", attempts, step.Retry)
+		r.printf("  ↻ retry (%d of %d)\n", attempts, step.Retry)
 		return t.Apply(trace.Event{
 			Event: trace.StepRetried, Step: idx + 1, Agent: step.Agent, Attempt: attempts,
-			Detail: fmt.Sprintf("повтор %d из %d", attempts, step.Retry),
+			Detail: fmt.Sprintf("retry %d of %d", attempts, step.Retry),
 		}, func(s *task.Status) { s.Feedback = t.Rel(failure) })
 	}
 
 	if step.OnFail == "" {
-		return r.escalate(t, fmt.Sprintf("шаг %s не прошёл: %s", step.Agent, summary))
+		return r.escalate(t, fmt.Sprintf("step %s failed: %s", step.Agent, summary))
 	}
 	if t.Status.Returns[step.Agent] >= MaxReturns {
-		return r.escalate(t, fmt.Sprintf("шаг %s вернул задачу на %s уже %d раза", step.Agent, step.OnFail, MaxReturns))
+		return r.escalate(t, fmt.Sprintf("step %s already returned the task to %s %d times", step.Agent, step.OnFail, MaxReturns))
 	}
 
 	target := returnTarget(steps, idx, step.OnFail)
@@ -394,11 +394,11 @@ func (r *Runner) fail(t *task.Task, steps []flow.Step, idx int, summary, details
 	store := bus.Store{Dir: filepath.Join(t.Dir, task.MessagesDir)}
 	if _, err := store.Append(bus.Message{
 		Type: bus.Reject, From: step.Agent, To: step.OnFail, Stage: task.StageName(idx+1, step.Agent),
-		Body: "Причина: " + summary + "\nПодробности: " + t.Rel(failure),
+		Body: "Reason: " + summary + "\nDetails: " + t.Rel(failure),
 	}); err != nil {
 		return err
 	}
-	r.printf("  ← возврат на шаг %d %s\n", target+1, step.OnFail)
+	r.printf("  ← returned to step %d %s\n", target+1, step.OnFail)
 	return t.Apply(trace.Event{
 		Event: trace.StepReturned, Step: idx + 1, Agent: step.Agent,
 		Detail: fmt.Sprintf("→ %s: %s", step.OnFail, summary),
@@ -449,14 +449,14 @@ func (r *Runner) buildPrompt(t *task.Task, steps []flow.Step, idx int, stageDir 
 	if p := t.Abs(t.Status.Input); p != "" {
 		data, err := os.ReadFile(p)
 		if err != nil {
-			return "", fmt.Errorf("не читается вход шага: %w", err)
+			return "", fmt.Errorf("cannot read the step input: %w", err)
 		}
 		in.Input, in.InputFrom = string(data), t.Status.Input
 	}
 	if p := t.Abs(t.Status.Feedback); p != "" {
 		data, err := os.ReadFile(p)
 		if err != nil {
-			return "", fmt.Errorf("не читаются замечания: %w", err)
+			return "", fmt.Errorf("cannot read the feedback: %w", err)
 		}
 		in.Feedback = string(data)
 	}
@@ -476,7 +476,7 @@ func (r *Runner) buildPrompt(t *task.Task, steps []flow.Step, idx int, stageDir 
 func (r *Runner) runAgent(ctx context.Context, ag agent.Agent, prompt string, t *task.Task, idx int, stageDir, logPath string, depth int) (adapter.Result, error) {
 	ad, ok := adapter.Lookup(ag.Runtime)
 	if !ok {
-		return adapter.Result{}, fmt.Errorf("нет адаптера для рантайма %q", ag.Runtime)
+		return adapter.Result{}, fmt.Errorf("no adapter for runtime %q", ag.Runtime)
 	}
 	req := adapter.Request{
 		Agent:   ag,
@@ -502,13 +502,13 @@ func (r *Runner) runAgent(ctx context.Context, ag agent.Agent, prompt string, t 
 		Event: trace.AgentFinished, Step: idx + 1, Agent: ag.Name, Attempt: t.Status.Attempt,
 		DurationMs:  time.Since(start).Milliseconds(),
 		InputTokens: res.Usage.InputTokens, OutputTokens: res.Usage.OutputTokens,
-		Detail: "код " + strconv.Itoa(res.ExitCode),
+		Detail: "exit " + strconv.Itoa(res.ExitCode),
 	}
 	if err != nil {
 		ev.Detail = err.Error()
 	}
 	if depth > 0 {
-		ev.Detail = "ответ на вопрос, " + ev.Detail
+		ev.Detail = "answer to a question, " + ev.Detail
 	}
 	if recErr := t.Apply(ev, nil); recErr != nil && err == nil {
 		err = recErr
@@ -532,7 +532,7 @@ func (r *Runner) Answer(ctx context.Context, taskID, to, question string, asker 
 	stageDir := t.StageDir(idx+1, to)
 	handoff, err := os.ReadFile(filepath.Join(stageDir, task.HandoffFile))
 	if err != nil {
-		return "", fmt.Errorf("у агента %s нет handoff.md, ему не на что опереться", to)
+		return "", fmt.Errorf("agent %s has no handoff.md to answer from", to)
 	}
 	desc, err := os.ReadFile(filepath.Join(t.Dir, task.DescriptionFile))
 	if err != nil {
@@ -549,10 +549,10 @@ func (r *Runner) Answer(ctx context.Context, taskID, to, question string, asker 
 		return "", err
 	}
 	if res.ExitCode != 0 {
-		return "", fmt.Errorf("агент завершился с кодом %d, лог: %s", res.ExitCode, logPath)
+		return "", fmt.Errorf("agent exited with code %d, log: %s", res.ExitCode, logPath)
 	}
 	if strings.TrimSpace(res.Output) == "" {
-		return "", errors.New("пустой ответ")
+		return "", errors.New("empty answer")
 	}
 	return res.Output, nil
 }

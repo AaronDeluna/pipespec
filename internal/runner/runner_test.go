@@ -91,7 +91,7 @@ func setup(t *testing.T, pipeline string, agents ...string) (*Runner, *fake) {
 func run(t *testing.T, r *Runner, id string) task.State {
 	t.Helper()
 	state, err := r.Run(context.Background(), id, "описание "+id)
-	if err != nil && !strings.Contains(err.Error(), "уже существует") {
+	if err != nil && !strings.Contains(err.Error(), "already exists") {
 		t.Fatal(err)
 	}
 	if err != nil { // continuing an existing task
@@ -158,7 +158,7 @@ func TestShellGateRetryThenPass(t *testing.T) {
 	if f.calls["dev"] != 2 {
 		t.Errorf("calls = %d, want 2", f.calls["dev"])
 	}
-	if !strings.Contains(f.prompts["dev"][1], "повторный заход") {
+	if !strings.Contains(f.prompts["dev"][1], "another attempt") {
 		t.Error("the retry prompt should explain why the step is redone")
 	}
 }
@@ -204,7 +204,7 @@ func TestOnFailReturnsToEarlierStep(t *testing.T) {
 		t.Errorf("calls = %v, want dev 2, rev 2", f.calls)
 	}
 	second := f.prompts["dev"][1]
-	if !strings.Contains(second, "замечание ревьюера") || !strings.Contains(second, "не принят") {
+	if !strings.Contains(second, "замечание ревьюера") || !strings.Contains(second, "not accepted") {
 		t.Errorf("returned developer should see the reviewer handoff and the failure:\n%s", second)
 	}
 	tk := open(t, r, "T-4")

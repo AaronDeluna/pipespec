@@ -19,7 +19,7 @@ type Script struct{}
 
 func (Script) Run(ctx context.Context, req Request) (Result, error) {
 	if req.Agent.Dir == "" {
-		return Result{}, fmt.Errorf("runtime script: у агента нет папки со скриптом run")
+		return Result{}, fmt.Errorf("runtime script: the agent has no folder with a run script")
 	}
 	name := "run"
 	if runtime.GOOS == "windows" {
@@ -27,7 +27,7 @@ func (Script) Run(ctx context.Context, req Request) (Result, error) {
 	}
 	path := filepath.Join(req.Agent.Dir, name)
 	if fileIfExists(path) == "" {
-		return Result{}, fmt.Errorf("runtime script: нет файла %s", path)
+		return Result{}, fmt.Errorf("runtime script: %s not found", path)
 	}
 	code, out, err := execute(ctx, req, req.Prompt, path)
 	return Result{ExitCode: code, Output: strings.TrimSpace(string(out))}, err

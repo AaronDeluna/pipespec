@@ -65,13 +65,13 @@ var idPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 // CheckID rejects ids that are not safe as folder names.
 func CheckID(id string) error {
 	if !idPattern.MatchString(id) || id == ArchiveDir {
-		return fmt.Errorf("некорректный id задачи %q: допустимы буквы, цифры, '.', '_' и '-'", id)
+		return fmt.Errorf("invalid task id %q: use letters, digits, '.', '_' and '-'", id)
 	}
 	return nil
 }
 
 // ErrNotFound means there is no task with this id, active or archived.
-var ErrNotFound = errors.New("задача не найдена")
+var ErrNotFound = errors.New("task not found")
 
 // Create makes a new task folder with task.md and an initial status.
 func Create(tasksDir, id, description string, first string) (*Task, error) {
@@ -80,11 +80,11 @@ func Create(tasksDir, id, description string, first string) (*Task, error) {
 	}
 	dir := filepath.Join(tasksDir, id)
 	if _, err := os.Stat(filepath.Join(dir, StatusFile)); err == nil {
-		return nil, fmt.Errorf("задача %s уже существует", id)
+		return nil, fmt.Errorf("task %s already exists", id)
 	}
 	descPath := filepath.Join(dir, DescriptionFile)
 	if _, err := os.Stat(descPath); err != nil && description == "" {
-		return nil, fmt.Errorf("нет описания задачи: создай %s или передай его флагом --from", descPath)
+		return nil, fmt.Errorf("no task description: create %s or pass it with --from", descPath)
 	}
 	if err := os.MkdirAll(filepath.Join(dir, MessagesDir), 0o755); err != nil {
 		return nil, err
@@ -185,11 +185,11 @@ func (t *Task) Abs(rel string) string {
 // Archive moves a task folder to tasks/archive/<yyyy-mm>/<id>.
 func (t *Task) Archive(tasksDir string, now time.Time) error {
 	if filepath.Base(filepath.Dir(filepath.Dir(t.Dir))) == ArchiveDir {
-		return fmt.Errorf("задача %s уже в архиве", t.ID)
+		return fmt.Errorf("task %s is already archived", t.ID)
 	}
 	dest := filepath.Join(tasksDir, ArchiveDir, now.Format("2006-01"), t.ID)
 	if _, err := os.Stat(dest); err == nil {
-		return fmt.Errorf("в архиве уже есть %s", dest)
+		return fmt.Errorf("%s already exists in the archive", dest)
 	}
 	rel, _ := filepath.Rel(tasksDir, dest)
 	if err := t.Apply(trace.Event{Event: trace.TaskArchived, Detail: filepath.ToSlash(rel)}, nil); err != nil {

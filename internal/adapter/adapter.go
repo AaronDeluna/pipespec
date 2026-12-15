@@ -146,7 +146,7 @@ func execute(ctx context.Context, req Request, stdin string, name string, args .
 	case errors.As(err, &exitErr):
 		return exitErr.ExitCode(), stdout.Bytes(), nil
 	case errors.Is(err, exec.ErrNotFound):
-		return -1, nil, fmt.Errorf("не найден бинарь %s: установи CLI или укажи путь к нему в env", name)
+		return -1, nil, fmt.Errorf("binary %s not found: install the CLI or set its path in env", name)
 	default:
 		return -1, stdout.Bytes(), err
 	}

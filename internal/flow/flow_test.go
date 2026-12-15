@@ -92,43 +92,43 @@ func TestValidate(t *testing.T) {
 			name:   "both modes",
 			config: "runtime: fake\nagents: {a: {}}\nflows:\n  pipeline: [a]\n  orchestrated: {orchestrator: a}\n",
 			dirs:   []string{"a"},
-			want:   []string{"и pipeline, и orchestrated"},
+			want:   []string{"both pipeline and orchestrated"},
 		},
 		{
 			name:   "no flows",
 			config: "runtime: fake\nagents: {a: {}}\n",
 			dirs:   []string{"a"},
-			want:   []string{"флоу не описан"},
+			want:   []string{"no flow defined"},
 		},
 		{
 			name:   "empty flows",
 			config: "runtime: fake\nagents: {a: {}}\nflows: {}\n",
 			dirs:   []string{"a"},
-			want:   []string{"ни pipeline, ни orchestrated"},
+			want:   []string{"neither pipeline nor orchestrated"},
 		},
 		{
 			name:   "folder without config",
 			config: "runtime: fake\nagents: {a: {}}\nflows:\n  pipeline: [{a: {gate: human}}]\n",
 			dirs:   []string{"a", "tester"},
-			want:   []string{"папка agents/tester есть"},
+			want:   []string{"folder agents/tester exists"},
 		},
 		{
 			name:   "config without folder",
 			config: "runtime: fake\nagents: {a: {}, b: {}}\nflows:\n  pipeline: [{a: {gate: human}}]\n",
 			dirs:   []string{"a"},
-			want:   []string{"папки agents/b нет"},
+			want:   []string{"no agents/b folder"},
 		},
 		{
 			name:   "unknown runtime and agent",
 			config: "runtime: gigacode\nagents: {a: {}}\nflows:\n  pipeline: [{x: {gate: human}}]\n",
 			dirs:   []string{"a"},
-			want:   []string{`нет адаптера`, "агент x не описан"},
+			want:   []string{`no adapter`, "agent x is not in agents"},
 		},
 		{
 			name:   "bad on_fail",
 			config: "runtime: fake\nagents: {a: {}, b: {}}\nflows:\n  pipeline:\n    - a: {gate: human, on_fail: z}\n    - b: {gate: human, on_fail: b}\n",
 			dirs:   []string{"a", "b"},
-			want:   []string{"на z, но такого шага нет", "на него самого"},
+			want:   []string{"points to z, but there is no such step", "points to itself"},
 		},
 		{
 			name:   "warnings",
@@ -140,7 +140,7 @@ func TestValidate(t *testing.T) {
 			name:   "missing checklist",
 			config: "runtime: fake\nagents: {a: {}}\nflows:\n  pipeline: [{a: {gate: {judge: checklists/none.md}}}]\n",
 			dirs:   []string{"a"},
-			want:   []string{"чек-лист checklists/none.md не найден"},
+			want:   []string{"checklist checklists/none.md not found"},
 		},
 	}
 	for _, c := range cases {
@@ -167,7 +167,7 @@ func TestValidate(t *testing.T) {
 func TestStepWithoutGateIsWarning(t *testing.T) {
 	p := project(t, "runtime: fake\nagents: {a: {}}\nflows:\n  pipeline: [a]\n", "a")
 	issues := Validate(p, func(string) bool { return true })
-	if HasErrors(issues) || len(issues) != 1 || !strings.Contains(issues[0].Msg, "нет гейта") {
+	if HasErrors(issues) || len(issues) != 1 || !strings.Contains(issues[0].Msg, "has no gate") {
 		t.Fatalf("want one warning about the gate, got %v", issues)
 	}
 }

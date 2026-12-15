@@ -1,7 +1,7 @@
-# Чек-лист ревью
+# Review checklist
 
-- [ ] Изменения соответствуют плану аналитика.
-- [ ] Нет лишних изменений вне задачи.
-- [ ] Новый код покрыт тестами.
-- [ ] Нет закомментированного кода и отладочного вывода.
-- [ ] Имена понятны без комментариев.
+- [ ] The changes match the analyst's plan.
+- [ ] No unrelated changes outside the task.
+- [ ] New code is covered by tests.
+- [ ] No commented-out code or debug output.
+- [ ] Names are clear without comments.

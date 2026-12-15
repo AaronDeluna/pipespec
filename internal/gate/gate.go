@@ -55,11 +55,11 @@ func Shell(ctx context.Context, command, workDir string, env []string, logPath s
 	var exitErr *exec.ExitError
 	switch {
 	case runErr == nil:
-		return Outcome{Passed: true, Summary: "`" + command + "`: код 0"}, nil
+		return Outcome{Passed: true, Summary: "`" + command + "`: exit 0"}, nil
 	case errors.As(runErr, &exitErr):
 		return Outcome{
-			Summary: fmt.Sprintf("`%s`: код %d", command, exitErr.ExitCode()),
-			Details: fmt.Sprintf("Гейт `%s` завершился с кодом %d. Конец вывода:\n\n```\n%s\n```\n",
+			Summary: fmt.Sprintf("`%s`: exit %d", command, exitErr.ExitCode()),
+			Details: fmt.Sprintf("Gate `%s` exited with code %d. End of output:\n\n```\n%s\n```\n",
 				command, exitErr.ExitCode(), tail(out.String(), tailLines)),
 		}, nil
 	default:
@@ -84,38 +84,38 @@ func Judge(ctx context.Context, j JudgeRequest) (Outcome, error) {
 		return Outcome{}, err
 	}
 	if res.ExitCode != 0 {
-		return Outcome{}, fmt.Errorf("судья завершился с кодом %d, лог: %s", res.ExitCode, j.Request.LogPath)
+		return Outcome{}, fmt.Errorf("judge exited with code %d, log: %s", res.ExitCode, j.Request.LogPath)
 	}
 	passed, reason, ok := ParseVerdict(res.Output)
 	if !ok {
 		return Outcome{
-			Summary: "судья не дал вердикт PASS/FAIL",
-			Details: "Судья не дал вердикт. Его ответ:\n\n" + res.Output,
+			Summary: "judge gave no PASS/FAIL verdict",
+			Details: "The judge gave no verdict. Its answer:\n\n" + res.Output,
 		}, nil
 	}
 	if passed {
-		return Outcome{Passed: true, Summary: "судья: PASS"}, nil
+		return Outcome{Passed: true, Summary: "judge: PASS"}, nil
 	}
 	return Outcome{
-		Summary: "судья: FAIL " + firstLine(reason),
-		Details: "Судья проверил результат по чек-листу и не принял его:\n\n" + res.Output,
+		Summary: "judge: FAIL " + firstLine(reason),
+		Details: "The judge checked the result against the checklist and rejected it:\n\n" + res.Output,
 	}, nil
 }
 
 func judgePrompt(checklist, handoff, stageDir string) string {
-	return fmt.Sprintf(`Ты — судья. Проверь результат этапа строго по чек-листу. Ничего не исправляй.
+	return fmt.Sprintf(`You are a judge. Check the result of a stage strictly against the checklist. Do not fix anything.
 
-## Чек-лист
+## Checklist
 %s
 
-## handoff.md этапа
+## The stage's handoff.md
 %s
 
-Артефакты этапа лежат в %s.
+The stage's artifacts are in %s.
 
-Ответь кратко по пунктам чек-листа. Последней строкой напиши ровно одно из:
+Answer briefly, item by item. On the last line write exactly one of:
 PASS
-FAIL: <главная причина>
+FAIL: <main reason>
 `, checklist, handoff, stageDir)
 }
 

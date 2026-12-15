@@ -25,47 +25,47 @@ const maxInline = 32 * 1024
 
 func stepPrompt(in stepInput) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Ты — агент «%s», этап %d из %d в пайплайне PipeSpec. Задача %s.\n\n", in.Agent, in.Step, in.Total, in.TaskID)
+	fmt.Fprintf(&b, "You are the agent \"%s\", stage %d of %d in a PipeSpec pipeline. Task %s.\n\n", in.Agent, in.Step, in.Total, in.TaskID)
 
-	b.WriteString("## Задача\n\n")
+	b.WriteString("## Task\n\n")
 	b.WriteString(clip(in.Description))
 	b.WriteString("\n\n")
 
 	if in.Input != "" {
-		fmt.Fprintf(&b, "## Итог предыдущего этапа (%s)\n\n%s\n\n", in.InputFrom, clip(in.Input))
+		fmt.Fprintf(&b, "## Result of the previous stage (%s)\n\n%s\n\n", in.InputFrom, clip(in.Input))
 	} else if in.Step == 1 {
-		b.WriteString("Это первый этап: входа от других агентов нет.\n\n")
+		b.WriteString("This is the first stage: there is no input from other agents.\n\n")
 	}
 
 	if in.Feedback != "" {
-		fmt.Fprintf(&b, "## Это повторный заход: прошлый результат не принят\n\n%s\n\n", clip(in.Feedback))
+		fmt.Fprintf(&b, "## This is another attempt: the previous result was not accepted\n\n%s\n\n", clip(in.Feedback))
 	}
 
-	b.WriteString("## Правила\n\n")
-	fmt.Fprintf(&b, "- Папка задачи: %s. Её можно читать, но менять там можно только папку своего этапа.\n", in.TaskDir)
-	fmt.Fprintf(&b, "- Папка твоего этапа: %s. Рабочие артефакты клади туда.\n", in.StageDir)
+	b.WriteString("## Rules\n\n")
+	fmt.Fprintf(&b, "- Task folder: %s. You may read it, but change only your own stage folder there.\n", in.TaskDir)
+	fmt.Fprintf(&b, "- Your stage folder: %s. Put your working artifacts there.\n", in.StageDir)
 	if len(in.AskTargets) > 0 {
-		fmt.Fprintf(&b, "- Если без уточнения нельзя продолжить, задай вопрос тулом ask сервера pipespec. Спросить можно: %s.\n",
+		fmt.Fprintf(&b, "- If you cannot continue without clarification, ask with the ask tool of the pipespec server. You can ask: %s.\n",
 			strings.Join(in.AskTargets, ", "))
 	}
-	fmt.Fprintf(&b, "- В конце обязательно запиши %s: что сделано, что важно знать следующему этапу, что осталось открытым. Без этого файла этап не засчитывается.\n", in.HandoffPath)
+	fmt.Fprintf(&b, "- When you finish, you must write %s: what was done, what the next stage needs to know, what is still open. Without this file the stage does not count.\n", in.HandoffPath)
 	return b.String()
 }
 
 func answerPrompt(agent, taskID, question, asker, handoff, description string) string {
-	return fmt.Sprintf(`Ты — агент «%s» в пайплайне PipeSpec, задача %s. Свой этап ты уже завершил.
-Агент «%s» задаёт тебе вопрос. Ответь коротко и по существу, опираясь на свой итог ниже.
-Не противоречь своему итогу. Если ответа в нём нет, так и скажи. Ничего не меняй в файлах.
+	return fmt.Sprintf(`You are the agent "%s" in a PipeSpec pipeline, task %s. You have already finished your stage.
+The agent "%s" asks you a question. Answer briefly and to the point, based on your result below.
+Do not contradict your result. If it has no answer, say so. Do not change any files.
 
-## Задача
-
-%s
-
-## Твой итог (handoff.md)
+## Task
 
 %s
 
-## Вопрос
+## Your result (handoff.md)
+
+%s
+
+## Question
 
 %s
 `, agent, taskID, asker, clip(description), clip(handoff), question)
@@ -76,5 +76,5 @@ func clip(s string) string {
 	if len(s) <= maxInline {
 		return s
 	}
-	return s[:maxInline] + "\n\n[…обрезано, полный текст — в файле]"
+	return s[:maxInline] + "\n\n[…truncated, the full text is in the file]"
 }

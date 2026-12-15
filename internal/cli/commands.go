@@ -22,7 +22,7 @@ func newInitCmd(opts *options) *cobra.Command {
 	var runtime string
 	cmd := &cobra.Command{
 		Use:   "init",
-		Short: "Создать pipespec/ с примером флоу",
+		Short: "Create pipespec/ with an example flow",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			dir := filepath.Join(opts.dir, flow.DirName)
@@ -34,19 +34,19 @@ func newInitCmd(opts *options) *cobra.Command {
 			for _, f := range created {
 				fmt.Fprintln(out, "  +", f)
 			}
-			fmt.Fprintf(out, "\nГотово. Поправь флоу в %s и проверь: pipespec flow validate\n", filepath.Join(flow.DirName, flow.ConfigFile))
+			fmt.Fprintf(out, "\nDone. Edit the flow in %s and check it: pipespec flow validate\n", filepath.Join(flow.DirName, flow.ConfigFile))
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&runtime, "runtime", "claude", "рантайм агентов: "+strings.Join(scaffold.Runtimes, ", "))
+	cmd.Flags().StringVar(&runtime, "runtime", "claude", "agent runtime: "+strings.Join(scaffold.Runtimes, ", "))
 	return cmd
 }
 
 func newFlowCmd(opts *options) *cobra.Command {
-	cmd := &cobra.Command{Use: "flow", Short: "Работа с флоу"}
+	cmd := &cobra.Command{Use: "flow", Short: "Work with the flow"}
 	cmd.AddCommand(&cobra.Command{
 		Use:   "validate",
-		Short: "Проверить pipespec.yaml и папки агентов",
+		Short: "Check pipespec.yaml and agent folders",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			p, err := opts.project()
@@ -59,9 +59,9 @@ func newFlowCmd(opts *options) *cobra.Command {
 				fmt.Fprintln(out, i)
 			}
 			if flow.HasErrors(issues) {
-				return &ExitError{Code: 1, Msg: "флоу с ошибками"}
+				return &ExitError{Code: 1, Msg: "the flow has errors"}
 			}
-			fmt.Fprintln(out, "✓ флоу в порядке")
+			fmt.Fprintln(out, "✓ flow is valid")
 			return nil
 		},
 	})
@@ -73,9 +73,9 @@ func newRunCmd(opts *options) *cobra.Command {
 	var noBus bool
 	cmd := &cobra.Command{
 		Use:   "run <task-id>",
-		Short: "Запустить новую задачу или продолжить начатую",
-		Long: "Запускает задачу по флоу или продолжает её с того места, где она остановилась.\n" +
-			"Описание новой задачи берётся из --from, -m или из готового pipespec/tasks/<id>/task.md.",
+		Short: "Start a new task or continue one",
+		Long: "Runs a task through the flow, or continues it from where it stopped.\n" +
+			"A new task's description comes from --from, -m or an existing pipespec/tasks/<id>/task.md.",
 		Example: "  pipespec run PVATF-123 --from ticket.md\n  pipespec run PVATF-123",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -102,14 +102,14 @@ func newRunCmd(opts *options) *cobra.Command {
 				return err
 			}
 			if state == task.Escalated {
-				return &ExitError{Code: 2, Msg: "задача эскалирована"}
+				return &ExitError{Code: 2, Msg: "task escalated"}
 			}
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&from, "from", "", "файл с описанием новой задачи")
-	cmd.Flags().StringVarP(&text, "message", "m", "", "описание новой задачи текстом")
-	cmd.Flags().BoolVar(&noBus, "no-bus", false, "не подключать агентам шину (тул ask)")
+	cmd.Flags().StringVar(&from, "from", "", "file with the new task's description")
+	cmd.Flags().StringVarP(&text, "message", "m", "", "new task's description as text")
+	cmd.Flags().BoolVar(&noBus, "no-bus", false, "do not attach the bus (ask tool) to agents")
 	cmd.MarkFlagsMutuallyExclusive("from", "message")
 	return cmd
 }
@@ -117,7 +117,7 @@ func newRunCmd(opts *options) *cobra.Command {
 func newStatusCmd(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "status <task-id>",
-		Short: "Показать, где сейчас задача",
+		Short: "Show where a task is now",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			p, err := opts.project()
@@ -130,17 +130,17 @@ func newStatusCmd(opts *options) *cobra.Command {
 			}
 			s := t.Status
 			out := cmd.OutOrStdout()
-			fmt.Fprintf(out, "Задача:    %s\n", s.Task)
-			fmt.Fprintf(out, "Состояние: %s\n", stateText(s.State))
-			fmt.Fprintf(out, "Шаг:       %d (%s), попытка %d\n", s.Step, s.Agent, s.Attempt)
+			fmt.Fprintf(out, "Task:     %s\n", s.Task)
+			fmt.Fprintf(out, "State:    %s\n", stateText(s.State))
+			fmt.Fprintf(out, "Step:     %d (%s), attempt %d\n", s.Step, s.Agent, s.Attempt)
 			if s.Reason != "" {
-				fmt.Fprintf(out, "Причина:   %s\n", s.Reason)
+				fmt.Fprintf(out, "Reason:   %s\n", s.Reason)
 			}
 			if s.Feedback != "" {
-				fmt.Fprintf(out, "Замечания: %s\n", s.Feedback)
+				fmt.Fprintf(out, "Feedback: %s\n", s.Feedback)
 			}
-			fmt.Fprintf(out, "Папка:     %s\n", t.Dir)
-			fmt.Fprintf(out, "Обновлено: %s\n", s.Updated.Local().Format("2006-01-02 15:04:05"))
+			fmt.Fprintf(out, "Folder:   %s\n", t.Dir)
+			fmt.Fprintf(out, "Updated:  %s\n", s.Updated.Local().Format("2006-01-02 15:04:05"))
 			return nil
 		},
 	}
@@ -149,7 +149,7 @@ func newStatusCmd(opts *options) *cobra.Command {
 func newApproveCmd(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "approve <task-id>",
-		Short: "Принять шаг, который ждёт человека",
+		Short: "Accept a step that waits for a human",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			p, err := opts.validProject()
@@ -164,13 +164,13 @@ func newApproveCmd(opts *options) *cobra.Command {
 func newRejectCmd(opts *options) *cobra.Command {
 	var reason string
 	cmd := &cobra.Command{
-		Use:     "reject <task-id> -m <причина>",
-		Short:   "Отклонить шаг, который ждёт человека",
-		Example: `  pipespec reject PVATF-123 -m "в плане нет отката миграции"`,
+		Use:     "reject <task-id> -m <reason>",
+		Short:   "Reject a step that waits for a human",
+		Example: `  pipespec reject PVATF-123 -m "the plan has no migration rollback"`,
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if strings.TrimSpace(reason) == "" {
-				return errors.New("укажи причину: -m \"...\" — агент получит её как замечание")
+				return errors.New("give a reason: -m \"...\" (the agent gets it as feedback)")
 			}
 			p, err := opts.validProject()
 			if err != nil {
@@ -179,14 +179,14 @@ func newRejectCmd(opts *options) *cobra.Command {
 			return runner.New(p, cmd.OutOrStdout()).Reject(args[0], reason)
 		},
 	}
-	cmd.Flags().StringVarP(&reason, "message", "m", "", "что не так (уйдёт агенту)")
+	cmd.Flags().StringVarP(&reason, "message", "m", "", "what is wrong (sent to the agent)")
 	return cmd
 }
 
 func newTraceCmd(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "trace <task-id>",
-		Short: "Показать историю задачи: шаги, гейты, токены",
+		Short: "Show a task's history: steps, gates, tokens",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			p, err := opts.project()
@@ -210,8 +210,8 @@ func newTraceCmd(opts *options) *cobra.Command {
 func newArchiveCmd(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "archive <task-id>",
-		Short: "Убрать задачу в tasks/archive/<год-месяц>/",
-		Long:  "Выполненные задачи уходят в архив сами. Команда нужна для брошенных или эскалированных задач.",
+		Short: "Move a task to tasks/archive/<yyyy-mm>/",
+		Long:  "Done tasks are archived automatically. Use this for abandoned or escalated tasks.",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			p, err := opts.project()
@@ -252,27 +252,27 @@ func printTrace(cmd *cobra.Command, events []trace.Event) {
 			line += fmt.Sprintf("  %s", (time.Duration(e.DurationMs) * time.Millisecond).Round(time.Second))
 		}
 		if e.InputTokens+e.OutputTokens > 0 {
-			line += fmt.Sprintf("  токены %d/%d", e.InputTokens, e.OutputTokens)
+			line += fmt.Sprintf("  tokens %d/%d", e.InputTokens, e.OutputTokens)
 		}
 		in += e.InputTokens
 		outTok += e.OutputTokens
 		fmt.Fprintln(out, line)
 	}
 	if in+outTok > 0 {
-		fmt.Fprintf(out, "\nВсего токенов: вход %d, выход %d\n", in, outTok)
+		fmt.Fprintf(out, "\nTotal tokens: input %d, output %d\n", in, outTok)
 	}
 }
 
 func stateText(s task.State) string {
 	switch s {
 	case task.Running:
-		return "в работе"
+		return "running"
 	case task.WaitingApproval:
-		return "ждёт апрува (pipespec approve / reject)"
+		return "waiting for approval (pipespec approve / reject)"
 	case task.Escalated:
-		return "эскалирована, нужен человек"
+		return "escalated, needs a human"
 	case task.Done:
-		return "выполнена"
+		return "done"
 	}
 	return string(s)
 }

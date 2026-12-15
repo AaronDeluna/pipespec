@@ -71,7 +71,7 @@ func (s Store) Append(m Message) (Message, error) {
 		_, err = f.Write(encode(m))
 		return m, err
 	}
-	return m, fmt.Errorf("не удалось выбрать номер сообщения в %s", s.Dir)
+	return m, fmt.Errorf("could not pick a message number in %s", s.Dir)
 }
 
 // List returns all messages in id order.
@@ -127,11 +127,11 @@ func decode(data []byte) (Message, error) {
 	var m Message
 	text := string(data)
 	if !strings.HasPrefix(text, "---\n") {
-		return m, errors.New("нет заголовка сообщения")
+		return m, errors.New("message has no header")
 	}
 	head, body, ok := strings.Cut(text[4:], "\n---\n")
 	if !ok {
-		return m, errors.New("заголовок сообщения не закрыт")
+		return m, errors.New("message header is not closed")
 	}
 	if err := yaml.Unmarshal([]byte(head), &m); err != nil {
 		return m, err

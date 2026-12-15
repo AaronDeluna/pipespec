@@ -18,7 +18,7 @@ const (
 )
 
 // ErrNoProject means there is no pipespec/pipespec.yaml in the folder or above.
-var ErrNoProject = errors.New("pipespec/pipespec.yaml не найден: запусти `pipespec init`")
+var ErrNoProject = errors.New("pipespec/pipespec.yaml not found: run `pipespec init`")
 
 // Project is a user project with a pipespec/ folder.
 type Project struct {

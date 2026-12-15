@@ -24,6 +24,6 @@ func main() {
 	if errors.As(err, &exit) {
 		os.Exit(exit.Code)
 	}
-	fmt.Fprintln(os.Stderr, "ошибка:", err)
+	fmt.Fprintln(os.Stderr, "error:", err)
 	os.Exit(1)
 }

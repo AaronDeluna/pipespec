@@ -42,7 +42,7 @@ func TestAskRoutesAndLimits(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	if _, err := srv.Ask(ctx, "rev", "?"); err == nil || !strings.Contains(err.Error(), "предыдущие этапы") {
+	if _, err := srv.Ask(ctx, "rev", "?"); err == nil || !strings.Contains(err.Error(), "earlier stages") {
 		t.Errorf("asking a later step must fail, got %v", err)
 	}
 	for i := 0; i < MaxQuestionsPerStage; i++ {

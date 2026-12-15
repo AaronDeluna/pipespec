@@ -19,7 +19,7 @@ func newBusCmd() *cobra.Command {
 	var step, depth int
 	serve := &cobra.Command{
 		Use:   "serve",
-		Short: "MCP-сервер шины для одного агента (запускается раннером)",
+		Short: "Bus MCP server for one agent (started by the runner)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			p, err := flow.Load(projectDir)
@@ -51,16 +51,16 @@ func newBusCmd() *cobra.Command {
 			return srv.Serve(cmd.Context(), Version)
 		},
 	}
-	serve.Flags().StringVar(&projectDir, "project", ".", "корень проекта")
-	serve.Flags().StringVar(&taskID, "task", "", "id задачи")
-	serve.Flags().StringVar(&agentName, "agent", "", "агент, которому служит сервер")
-	serve.Flags().IntVar(&step, "step", 1, "номер шага агента")
-	serve.Flags().IntVar(&depth, "depth", 0, "глубина цепочки вопросов")
+	serve.Flags().StringVar(&projectDir, "project", ".", "project root")
+	serve.Flags().StringVar(&taskID, "task", "", "task id")
+	serve.Flags().StringVar(&agentName, "agent", "", "agent the server serves")
+	serve.Flags().IntVar(&step, "step", 1, "agent's step number")
+	serve.Flags().IntVar(&depth, "depth", 0, "question chain depth")
 	for _, f := range []string{"task", "agent"} {
 		_ = serve.MarkFlagRequired(f)
 	}
 
-	cmd := &cobra.Command{Use: "bus", Short: "Шина общения агентов", Hidden: true}
+	cmd := &cobra.Command{Use: "bus", Short: "Agent message bus", Hidden: true}
 	cmd.AddCommand(serve)
 	return cmd
 }
