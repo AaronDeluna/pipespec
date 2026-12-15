@@ -306,14 +306,27 @@ func listTasks(cmd *cobra.Command, p *flow.Project) error {
 	if err != nil {
 		return err
 	}
+	ready, _, err := task.Queue(p.TasksDir())
+	if err != nil {
+		return err
+	}
+	var fresh []string // only task.md, not started yet
+	for _, id := range ready {
+		if !task.Exists(p.TasksDir(), id) {
+			fresh = append(fresh, id)
+		}
+	}
 	out := cmd.OutOrStdout()
-	if len(tasks) == 0 {
+	if len(tasks) == 0 && len(fresh) == 0 {
 		fmt.Fprintln(out, "No active tasks. Start one: pipespec run <task-id> --from ticket.md")
 		return nil
 	}
 	for _, t := range tasks {
 		s := t.Status
 		fmt.Fprintf(out, "%-14s step %d %-12s %s\n", t.ID, s.Step, s.Agent, stateText(s.State))
+	}
+	for _, id := range fresh {
+		fmt.Fprintf(out, "%-14s %-19s new, starts with: pipespec run\n", id, "")
 	}
 	return nil
 }
