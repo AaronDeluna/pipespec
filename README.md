@@ -10,23 +10,37 @@ PipeSpec ведёт задачу через цепочку ИИ-агентов, 
 
 ## Установка
 
-PipeSpec — один статический бинарь без зависимостей.
+PipeSpec — один бинарь без зависимостей: ни Go, ни Node, ни Python не нужны.
 
-**Через Go** (нужен Go 1.25+):
+**macOS и Linux — одной командой:**
 
 ```bash
-go install github.com/AaronDeluna/pipespec/cmd/pipespec@master
+curl -fsSL https://raw.githubusercontent.com/AaronDeluna/pipespec/master/install.sh | sh
 ```
 
-Бинарь ляжет в `~/go/bin`. Если после установки `pipespec` не находится (`command not found`), добавь эту папку в `PATH` (для zsh):
+Скрипт скачает бинарь последнего релиза под твою систему, сверит SHA256 и положит его в `~/.local/bin`. Если этой папки нет в `PATH`, он подскажет, как её добавить.
+
+Настройки скрипта:
+
+| Переменная | Зачем |
+|---|---|
+| `PIPESPEC_VERSION=v0.1.0` | поставить конкретную версию |
+| `PIPESPEC_INSTALL_DIR=/usr/local/bin` | поставить в другую папку |
+| `PIPESPEC_BASE_URL=https://nexus.corp/pipespec` | качать с внутреннего зеркала |
+
+**Windows и закрытый контур — вручную.** На странице [Releases](https://github.com/AaronDeluna/pipespec/releases) скачай `pipespec-<os>-<arch>` и `SHA256SUMS`, сверь сумму и положи бинарь в любую папку из `PATH`. На Windows переименуй его в `pipespec.exe`.
+
+**Через Go** (если он есть, нужен 1.25+):
+
+```bash
+go install github.com/AaronDeluna/pipespec/cmd/pipespec@latest
+```
+
+Бинарь ляжет в `~/go/bin`. Если `pipespec` не находится, добавь папку в `PATH`:
 
 ```bash
 echo 'export PATH="$HOME/go/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
 ```
-
-Для bash — то же самое, но в `~/.bashrc`. Проверка: `pipespec --version`.
-
-**Готовым бинарём:** скачай его под свою платформу и положи в любую папку из `PATH`.
 
 **Из исходников** (сеть не нужна, зависимости лежат в `vendor/`):
 
@@ -35,7 +49,7 @@ make build        # → bin/pipespec
 make release      # бинари под все платформы + SHA256SUMS → dist/
 ```
 
-Удобный алиас: `alias pspec=pipespec` (не `ps` — это системная команда).
+Проверка: `pipespec --version`. Удобный алиас: `alias pspec=pipespec` (не `ps` — это системная команда).
 
 ## Быстрый старт
 

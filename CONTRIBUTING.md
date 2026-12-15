@@ -67,3 +67,12 @@ feat/gigacode-adapter
 fix/retry-counter
 docs/bus-limits
 ```
+
+## Релиз
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+GitHub Actions прогонит тесты, соберёт бинари под все платформы с `SHA256SUMS` и опубликует релиз. После этого `install.sh` сразу ставит новую версию.
