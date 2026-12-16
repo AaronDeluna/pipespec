@@ -16,6 +16,14 @@
   <b>OpenSpec describes <i>what</i> to build.<br>PipeSpec describes <i>how</i> a task travels through AI agents until it's done.</b>
 </p>
 
+<p align="center">
+  <a href="assets/promo/pipespec-en.mp4">
+    <img src="assets/promo/poster-en.png" alt="Watch the 20-second PipeSpec demo" width="720">
+  </a>
+  <br>
+  <sub>▶ <a href="assets/promo/pipespec-en.mp4">20-second demo</a> · 🇷🇺 <a href="assets/promo/pipespec-ru.mp4">на русском</a></sub>
+</p>
+
 Our philosophy:
 
 ```text
