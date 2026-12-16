@@ -16,12 +16,6 @@
   <b>OpenSpec describes <i>what</i> to build.<br>PipeSpec describes <i>how</i> a task travels through AI agents until it's done.</b>
 </p>
 
-<p align="center">
-  <img src="assets/promo/pipespec-en.gif" alt="PipeSpec in 20 seconds: build your own multi-agent workflow" width="720">
-  <br>
-  <sub>Full quality: <a href="assets/promo/pipespec-en.mp4">mp4</a> · 🇷🇺 на русском: <a href="assets/promo/pipespec-ru.gif">gif</a>, <a href="assets/promo/pipespec-ru.mp4">mp4</a></sub>
-</p>
-
 Our philosophy:
 
 ```text
