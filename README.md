@@ -17,11 +17,9 @@
 </p>
 
 <p align="center">
-  <a href="assets/promo/pipespec-en.mp4">
-    <img src="assets/promo/poster-en.png" alt="Watch the 20-second PipeSpec demo" width="720">
-  </a>
+  <img src="assets/promo/pipespec-en.gif" alt="PipeSpec in 20 seconds: build your own multi-agent workflow" width="720">
   <br>
-  <sub>▶ <a href="assets/promo/pipespec-en.mp4">20-second demo</a> · 🇷🇺 <a href="assets/promo/pipespec-ru.mp4">на русском</a></sub>
+  <sub>Full quality: <a href="assets/promo/pipespec-en.mp4">mp4</a> · 🇷🇺 на русском: <a href="assets/promo/pipespec-ru.gif">gif</a>, <a href="assets/promo/pipespec-ru.mp4">mp4</a></sub>
 </p>
 
 Our philosophy:
