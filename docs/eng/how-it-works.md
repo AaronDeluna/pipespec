@@ -22,8 +22,8 @@ Flags answer questions up front: `--lang`, `--runtime`, `--model`, `--empty`. `-
 ## One task or all of them
 
 ```bash
-pipespec run PVATF-123 --from ticket.md   # start a new task
-pipespec run PVATF-123                    # continue one task
+pipespec run TEST-111 --from ticket.md    # start a new task
+pipespec run TEST-111                     # continue one task
 pipespec run                              # run every task in pipespec/tasks
 ```
 
@@ -56,7 +56,7 @@ After an escalation, fix the cause and run `pipespec run <id>` again: the step s
 ## Task folder
 
 ```
-pipespec/tasks/PVATF-123/
+pipespec/tasks/TEST-111/
   task.md              # the task
   status.yaml          # where the task is now
   trace.jsonl          # full history, one event per line
@@ -79,7 +79,7 @@ Commit the task folder: it is the history of the agents' work.
 ## status.yaml
 
 ```yaml
-task: PVATF-123
+task: TEST-111
 state: running            # running | waiting_approval | escalated | done
 step: 2
 agent: developer

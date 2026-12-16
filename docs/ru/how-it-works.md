@@ -22,8 +22,8 @@
 ## Одна задача или все
 
 ```bash
-pipespec run PVATF-123 --from ticket.md   # начать новую задачу
-pipespec run PVATF-123                    # продолжить одну задачу
+pipespec run TEST-111 --from ticket.md    # начать новую задачу
+pipespec run TEST-111                     # продолжить одну задачу
 pipespec run                              # прогнать все задачи из pipespec/tasks
 ```
 
@@ -56,7 +56,7 @@ pipespec run                              # прогнать все задачи
 ## Папка задачи
 
 ```
-pipespec/tasks/PVATF-123/
+pipespec/tasks/TEST-111/
   task.md              # описание задачи
   status.yaml          # где задача сейчас
   trace.jsonl          # вся история, по событию на строку
@@ -79,7 +79,7 @@ pipespec/tasks/PVATF-123/
 ## status.yaml
 
 ```yaml
-task: PVATF-123
+task: TEST-111
 state: running            # running | waiting_approval | escalated | done
 step: 2
 agent: developer

@@ -40,14 +40,14 @@ $ pipespec init
   + pipespec/agents/analyst/AGENT.md
   …
 
-$ pipespec run PVATF-123 --from ticket.md
-● task PVATF-123 created: ~/your-project/pipespec/tasks/PVATF-123
+$ pipespec run TEST-111 --from ticket.md
+● task TEST-111 created: ~/your-project/pipespec/tasks/TEST-111
 → step 1/3 analyst (attempt 1)
   gate: waiting for a human
-⏸ step 1 (analyst) waits for approval: pipespec approve PVATF-123
+⏸ step 1 (analyst) waits for approval: pipespec approve TEST-111
 
-$ pipespec approve PVATF-123 && pipespec run PVATF-123
-✓ approved. Next: pipespec run PVATF-123
+$ pipespec approve TEST-111 && pipespec run TEST-111
+✓ approved. Next: pipespec run TEST-111
 → step 2/3 developer (attempt 1)
   gate: ./gradlew test
   ✗ `./gradlew test`: exit 1
@@ -65,7 +65,7 @@ $ pipespec approve PVATF-123 && pipespec run PVATF-123
 → step 3/3 reviewer (attempt 1)
   gate: judge by checklists/review.md
   ✓ judge: PASS
-✓ task PVATF-123 done
+✓ task TEST-111 done
 ```
 
 <details>
@@ -74,7 +74,7 @@ $ pipespec approve PVATF-123 && pipespec run PVATF-123
 Everything an agent saw, did and was told lives next to your code, in git:
 
 ```text
-pipespec/tasks/PVATF-123/
+pipespec/tasks/TEST-111/
 ├── task.md              # the task
 ├── status.yaml          # where it is now
 ├── trace.jsonl          # full history: steps, gates, tokens
@@ -126,7 +126,7 @@ Point the developer's gate at a real check in `pipespec/pipespec.yaml`, then:
 
 ```bash
 pipespec flow validate
-pipespec run PVATF-123 --from ticket.md
+pipespec run TEST-111 --from ticket.md
 ```
 
 When a stage waits for you, `run` shows its result right in the terminal and asks:
@@ -134,7 +134,7 @@ When a stage waits for you, `run` shows its result right in the terminal and ask
 ```text
 ────────────────────────────────────────────────────────────
 Step 1 (analyst) is done and waits for your review.
-Result: pipespec/tasks/PVATF-123/01-analyst/handoff.md
+Result: pipespec/tasks/TEST-111/01-analyst/handoff.md
 
   # Plan
   1. Create JsonUtilTest with three cases …
@@ -156,9 +156,9 @@ If an agent wants to run something its settings don't allow, you'll be asked too
 Decided later, or running in CI (`--no-input`)? Use the commands:
 
 ```bash
-pipespec approve PVATF-123                  # accept
-pipespec reject  PVATF-123 -m "why not"     # send back with your notes
-pipespec run     PVATF-123                  # continue
+pipespec approve TEST-111                   # accept
+pipespec reject  TEST-111  -m "why not"     # send back with your notes
+pipespec run     TEST-111                   # continue
 ```
 
 Got several tasks? Put each into `pipespec/tasks/<task-id>/task.md` and run them all:
@@ -171,8 +171,8 @@ Keep an eye on it:
 
 ```bash
 pipespec status                             # all active tasks
-pipespec status PVATF-123                   # where is it now
-pipespec trace  PVATF-123                   # full history with tokens
+pipespec status TEST-111                    # where is it now
+pipespec trace  TEST-111                    # full history with tokens
 ```
 
 > [!TIP]

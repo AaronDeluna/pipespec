@@ -111,8 +111,8 @@ func newRunCmd(opts *options) *cobra.Command {
 			"its settings do not allow (Claude Code), run asks you to allow or deny it.\n" +
 			"Use --no-input to never ask: human gates stop and wait, other actions are denied.",
 		Example: "  pipespec run                              # every task in pipespec/tasks\n" +
-			"  pipespec run PVATF-123 --from ticket.md   # a new task\n" +
-			"  pipespec run PVATF-123                    # continue one task",
+			"  pipespec run TEST-111 --from ticket.md    # a new task\n" +
+			"  pipespec run TEST-111                     # continue one task",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			p, err := opts.validProject()
@@ -261,7 +261,7 @@ func newRejectCmd(opts *options) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "reject <task-id> -m <reason>",
 		Short:   "Reject a step that waits for a human",
-		Example: `  pipespec reject PVATF-123 -m "the plan has no migration rollback"`,
+		Example: `  pipespec reject TEST-111 -m "the plan has no migration rollback"`,
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if strings.TrimSpace(reason) == "" {
