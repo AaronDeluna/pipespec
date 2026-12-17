@@ -180,6 +180,8 @@ pipespec change                             # every active change, one after ano
 
 Need a ready-made agent? `pipespec hub` connects the default ones (proposer, implementer, verifier, reviewer) or any agent from a git repository. Your own: `pipespec agent new` asks for the role, the CLI or an API endpoint, and the model.
 
+Rather stay in your AI chat? `init` adds `/pipe:` slash commands for Claude Code, Codex, Qwen Code, GigaCode, Gemini CLI and Cursor: `/pipe:run TEST-111 add a login form`, `/pipe:approve`, `/pipe:flow add a tester after developer`. See [slash commands](docs/eng/slash-commands.md).
+
 Keep an eye on it:
 
 ```bash
@@ -296,6 +298,7 @@ PipeSpec splits the work into narrow stages with hard checks between them:
 → **[How a task runs](docs/eng/how-it-works.md)**: retries, returns, task folder, the bus<br>
 → **[Adapters](docs/eng/adapters.md)**: Claude Code, Codex, script, adding your own<br>
 → **[OpenSpec](docs/eng/openspec.md)**: run OpenSpec changes through your flow<br>
+→ **[Slash commands](docs/eng/slash-commands.md)**: drive PipeSpec from Claude Code, Codex, Qwen Code, Cursor<br>
 → **[Hub](docs/eng/hub.md)**: connect default agents or agents from git with `pipespec hub`<br>
 → **[Default agents](agents/README.md)**: proposer, implementer, verifier, reviewer<br>
 → **[Decisions](docs/eng/decisions.md)**: what's decided and what's still open<br>
@@ -315,6 +318,7 @@ PipeSpec is an early MVP. What works today and what's next:
 - [x] OpenSpec changes run as tasks: `pipespec change`
 - [x] `pipespec hub`: default agents and agents from git, with a safety scan
 - [x] `pipespec agent new`: create an agent on any CLI or straight on an OpenAI-compatible API
+- [x] `/pipe:` slash commands: run, approve and change the flow from your AI chat
 - [x] Claude Code, Codex and script adapters
 - [x] One binary for Linux, macOS and Windows; install script with checksum check
 - [x] English CLI output and docs, Russian docs alongside
