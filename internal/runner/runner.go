@@ -51,7 +51,26 @@ type Runner struct {
 	// PermitAddr is the address of a permission broker. When set, agents
 	// forward permission requests to it through the bus.
 	PermitAddr string
+
+	// Live: Out is a terminal, so a spinner shows while an agent or a gate
+	// works. Off: plain lines only, for logs and CI.
+	Live bool
+
+	st *status
 }
+
+// out is where the runner prints: through the status line, so that output
+// lands above the spinner.
+func (r *Runner) out() *status {
+	if r.st == nil {
+		r.st = newStatus(r.Out, r.Live)
+	}
+	return r.st
+}
+
+// HoldStatus hides the spinner while something else asks in the terminal.
+// Call the returned function when done.
+func (r *Runner) HoldStatus() func() { return r.out().hold() }
 
 // New returns a runner that prints progress to out.
 func New(p *flow.Project, out io.Writer) *Runner {
@@ -199,6 +218,7 @@ func (r *Runner) runStep(ctx context.Context, t *task.Task, steps []flow.Step) e
 		return err
 	}
 	r.printf("→ step %d/%d %s (attempt %d)\n", idx+1, len(steps), ag.Name, attempt)
+	st := r.out()
 
 	// Keep the previous attempt's handoff aside, so that a missing new one is noticed.
 	handoff := filepath.Join(stageDir, task.HandoffFile)
@@ -218,15 +238,28 @@ func (r *Runner) runStep(ctx context.Context, t *task.Task, steps []flow.Step) e
 
 	runCtx, cancel := withTimeout(ctx, step.Timeout)
 	defer cancel()
+	st.begin(trimLabel(ag.Name+" is working", 70))
 	res, runErr := r.runAgent(runCtx, ag, prompt, t, idx, stageDir, filepath.Join(stageDir, agentLog), 0)
 	if ctx.Err() != nil {
+		st.end(false, ag.Name+" interrupted")
 		return ctx.Err() // interrupted by the user: the step will start again next time
 	}
 	if errors.Is(runErr, context.DeadlineExceeded) {
+		st.end(false, ag.Name+" timed out")
 		return r.escalate(t, fmt.Sprintf("step %s exceeded timeout %s", ag.Name, step.Timeout))
 	}
 	if runErr != nil {
+		st.end(false, ag.Name+" did not start")
 		return r.escalate(t, fmt.Sprintf("agent %s failed to start: %v", ag.Name, runErr))
+	}
+	_, statErr := os.Stat(handoff)
+	switch {
+	case res.ExitCode != 0:
+		st.end(false, ag.Name+" failed")
+	case statErr != nil:
+		st.end(false, ag.Name+" finished without handoff.md")
+	default:
+		st.end(true, ag.Name+" finished")
 	}
 
 	if res.ExitCode != 0 {
@@ -265,10 +298,14 @@ func (r *Runner) checkGate(ctx context.Context, t *task.Task, steps []flow.Step,
 		})
 	case flow.GateShell:
 		r.printf("  gate: %s\n", g.Command)
+		r.out().begin(trimLabel("checking: "+g.Command, 70))
 		out, err = gate.Shell(ctx, g.Command, r.Project.Root, r.env(t, step.Agent, stageDir), filepath.Join(stageDir, gateLog))
+		r.out().end(out.Passed, "")
 	case flow.GateJudge:
 		r.printf("  gate: judge by %s\n", g.Checklist)
+		r.out().begin("the judge is reading " + g.Checklist)
 		out, err = r.judge(ctx, t, step, stageDir)
+		r.out().end(out.Passed, "")
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -494,7 +531,7 @@ func (r *Runner) runAgent(ctx context.Context, ag agent.Agent, prompt string, t 
 		if depth > 0 { // answering a question from another agent
 			indent = "    " + ag.Name + " │ "
 		}
-		req.Progress = func(a adapter.Activity) { printActivity(r.Out, indent, a) }
+		req.Progress = func(a adapter.Activity) { printActivity(r.out(), indent, a) }
 	}
 	if r.BusCommand != "" {
 		req.Bus = &adapter.Bus{Command: r.BusCommand, Args: []string{
@@ -595,7 +632,7 @@ func (r *Runner) env(t *task.Task, agentName, stageDir string) []string {
 
 func (r *Runner) printf(format string, args ...any) {
 	if r.Out != nil {
-		fmt.Fprintf(r.Out, format, args...)
+		fmt.Fprintf(r.out(), format, args...)
 	}
 }
 

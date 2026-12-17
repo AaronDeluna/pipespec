@@ -43,12 +43,14 @@ $ pipespec init
 $ pipespec run TEST-111 --from ticket.md
 ● task TEST-111 created: ~/your-project/pipespec/tasks/TEST-111
 → step 1/3 analyst (attempt 1)
+✓ analyst finished · 1m12s
   gate: waiting for a human
 ⏸ step 1 (analyst) waits for approval: pipespec approve TEST-111
 
 $ pipespec approve TEST-111 && pipespec run TEST-111
 ✓ approved. Next: pipespec run TEST-111
 → step 2/3 developer (attempt 1)
+✓ developer finished · 3m40s
   gate: ./gradlew test
   ✗ `./gradlew test`: exit 1
   ↻ retry (1 of 3)
@@ -67,6 +69,8 @@ $ pipespec approve TEST-111 && pipespec run TEST-111
   ✓ judge: PASS
 ✓ task TEST-111 done
 ```
+
+While an agent or a gate works, a spinner shows who is busy and for how long; it turns into ✓ or ✗ when the step ends.
 
 <details>
 <summary><strong>What does a task folder look like?</strong></summary>

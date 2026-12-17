@@ -1,0 +1,65 @@
+package runner
+
+import (
+	"bytes"
+	"fmt"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+func TestStatusPlain(t *testing.T) {
+	var b bytes.Buffer
+	s := newStatus(&b, false)
+	s.begin("dev is working")
+	fmt.Fprintf(s, "    › hello\n")
+	s.end(true, "dev finished")
+	s.begin("checking")
+	s.end(false, "")
+	got := b.String()
+	if strings.Contains(got, "\x1b") || strings.Contains(got, "⠋") {
+		t.Fatalf("plain output has terminal codes: %q", got)
+	}
+	if !strings.HasPrefix(got, "    › hello\n✓ dev finished · 0s\n") || strings.Count(got, "\n") != 2 {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestStatusLive(t *testing.T) {
+	var b syncBuf
+	s := newStatus(&b, true)
+	s.begin("dev is working")
+	time.Sleep(250 * time.Millisecond)
+	fmt.Fprintf(s, "    › hello\n")
+	release := s.hold()
+	fmt.Fprintf(&b, "question?\n") // someone else writes while held
+	release()
+	s.end(false, "dev failed")
+	got := b.String()
+	for _, want := range []string{"⠋\x1b[0m dev is working", "⠙", "\r\x1b[2K    › hello\n", "question?\n", "✗\x1b[0m dev failed"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in %q", want, got)
+		}
+	}
+	// After end nothing is redrawn.
+	n := len(b.String())
+	time.Sleep(200 * time.Millisecond)
+	if len(b.String()) != n {
+		t.Fatal("the spinner kept drawing after end")
+	}
+}
+
+func TestFormatElapsed(t *testing.T) {
+	if formatElapsed(42*time.Second) != "42s" || formatElapsed(125*time.Second) != "2m05s" {
+		t.Fatal(formatElapsed(125 * time.Second))
+	}
+}
+
+type syncBuf struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuf) Write(p []byte) (int, error) { s.mu.Lock(); defer s.mu.Unlock(); return s.b.Write(p) }
+func (s *syncBuf) String() string              { s.mu.Lock(); defer s.mu.Unlock(); return s.b.String() }

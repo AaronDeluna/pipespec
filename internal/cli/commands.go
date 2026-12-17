@@ -232,6 +232,7 @@ type session struct {
 func newSession(cmd *cobra.Command, p *flow.Project, noBus, noInput bool) (*session, error) {
 	out := cmd.OutOrStdout()
 	s := &session{p: p, r: runner.New(p, out), out: out, interactive: !noInput && isTerminal(os.Stdin)}
+	s.r.Live = out == io.Writer(os.Stdout) && isTerminal(os.Stdout)
 	if !noBus {
 		var err error
 		if s.r.BusCommand, err = os.Executable(); err != nil {
@@ -241,7 +242,11 @@ func newSession(cmd *cobra.Command, p *flow.Project, noBus, noInput bool) (*sess
 	if s.interactive {
 		s.in = bufio.NewReader(cmd.InOrStdin())
 		if s.r.BusCommand != "" { // permission requests travel through the bus
-			broker, err := permit.Listen(newTerminalDecider(s.in, out).Decide)
+			dec := newTerminalDecider(s.in, out)
+			broker, err := permit.Listen(func(req permit.Request) permit.Decision {
+				defer s.r.HoldStatus()() // no spinner over the question
+				return dec.Decide(req)
+			})
 			if err != nil {
 				return nil, err
 			}
