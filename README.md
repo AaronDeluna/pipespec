@@ -289,6 +289,7 @@ PipeSpec splits the work into narrow stages with hard checks between them:
 → **[How a task runs](docs/eng/how-it-works.md)**: retries, returns, task folder, the bus<br>
 → **[Adapters](docs/eng/adapters.md)**: Claude Code, Codex, script, adding your own<br>
 → **[OpenSpec](docs/eng/openspec.md)**: run OpenSpec changes through your flow<br>
+→ **[Default agents](agents/README.md)**: proposer, implementer, verifier, reviewer, ready to copy<br>
 → **[Decisions](docs/eng/decisions.md)**: what's decided and what's still open<br>
 → **[Contributing](CONTRIBUTING.md)**: build, test, commit rules, releases
 
