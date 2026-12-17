@@ -8,8 +8,9 @@
 2. **Agent CLI**: Claude Code, Codex, or Script (no LLM, to try the flow for free).
 3. **Default model.** Claude Code: `sonnet`, `opus`, `haiku`. Codex: the models from its local cache (`~/.codex/models_cache.json`), no network. Or the CLI default, or any name you type. It goes into each agent's native config (`settings.json` or `config.toml`).
 4. **Setup**: an example flow (analyst → developer → reviewer) or an empty `pipespec.yaml` with hints that you fill in yourself.
+5. **OpenSpec**, only if the project has an `openspec/` folder: connect it, so that its changes run with `pipespec change`. See [openspec.md](openspec.md).
 
-Flags answer questions up front: `--lang`, `--runtime`, `--model`, `--empty`. `--no-input` (or no terminal) takes defaults for the rest.
+Flags answer questions up front: `--lang`, `--runtime`, `--model`, `--empty`, `--openspec`. `--no-input` (or no terminal) takes defaults for the rest; a found `openspec/` is connected.
 
 ## One step
 

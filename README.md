@@ -167,6 +167,13 @@ Got several tasks? Put each into `pipespec/tasks/<task-id>/task.md` and run them
 pipespec run                                # every task in pipespec/tasks, one after another
 ```
 
+Using [OpenSpec](https://github.com/Fission-AI/OpenSpec)? Connect it in `init` or `pipespec settings`, and its changes run through your flow:
+
+```bash
+pipespec change add-login                   # one OpenSpec change
+pipespec change                             # every active change, one after another
+```
+
 Keep an eye on it:
 
 ```bash
@@ -268,7 +275,7 @@ PipeSpec splits the work into narrow stages with hard checks between them:
 
 ### How we compare
 
-**vs. [OpenSpec](https://github.com/Fission-AI/OpenSpec)** — a great flow of *artifacts* (proposal → specs → tasks), all done by one agent. PipeSpec is a flow of *agents*: every stage has its own isolated agent and a gate. They work well together: OpenSpec for the what, PipeSpec for the how.
+**vs. [OpenSpec](https://github.com/Fission-AI/OpenSpec)** — a great flow of *artifacts* (proposal → specs → tasks), all done by one agent. PipeSpec is a flow of *agents*: every stage has its own isolated agent and a gate. They work well together: OpenSpec for the what, PipeSpec for the how, and `pipespec change` runs an OpenSpec change through your flow.
 
 **vs. Claude Code Agent Teams** — a lead agent decides on the fly who does what. In PipeSpec a human designs the route up front, and it's versioned in git.
 
@@ -281,6 +288,7 @@ PipeSpec splits the work into narrow stages with hard checks between them:
 → **[pipespec.yaml](docs/eng/config.md)**: the full format, gates, validation<br>
 → **[How a task runs](docs/eng/how-it-works.md)**: retries, returns, task folder, the bus<br>
 → **[Adapters](docs/eng/adapters.md)**: Claude Code, Codex, script, adding your own<br>
+→ **[OpenSpec](docs/eng/openspec.md)**: run OpenSpec changes through your flow<br>
 → **[Decisions](docs/eng/decisions.md)**: what's decided and what's still open<br>
 → **[Contributing](CONTRIBUTING.md)**: build, test, commit rules, releases
 
@@ -295,6 +303,7 @@ PipeSpec is an early MVP. What works today and what's next:
 - [x] `shell`, `judge` and `human` gates
 - [x] Agent bus over MCP: `ask` earlier stages, typed messages in files
 - [x] Review human gates and agent permission requests right in the terminal
+- [x] OpenSpec changes run as tasks: `pipespec change`
 - [x] Claude Code, Codex and script adapters
 - [x] One binary for Linux, macOS and Windows; install script with checksum check
 - [x] English CLI output and docs, Russian docs alongside

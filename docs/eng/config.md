@@ -27,10 +27,14 @@ Which CLI runs the agents that don't set their own. Options: `claude`, `codex`, 
 
 The language of agent texts that PipeSpec generates: `en` (default) or `ru`. Set by `init`, changed by `pipespec settings`.
 
+## openspec
+
+The OpenSpec folder, relative to the project root. Optional: with it, OpenSpec changes run as tasks with `pipespec change`. See [openspec.md](openspec.md).
+
 ## Changing settings later
 
 ```bash
-pipespec settings                       # a menu: language, agent CLI, model
+pipespec settings                       # a menu: language, agent CLI, model, OpenSpec
 pipespec settings --model gpt-6-luna    # the same without the menu
 ```
 
@@ -122,7 +126,8 @@ Errors (the flow will not run):
 - a step refers to an unknown agent;
 - no adapter for a runtime;
 - `on_fail` points to an agent that is not in the pipeline, or to the step itself;
-- the judge's checklist is missing.
+- the judge's checklist is missing;
+- `openspec:` points to a folder without `changes/`.
 
 Warnings:
 
