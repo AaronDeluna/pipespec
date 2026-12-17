@@ -20,8 +20,17 @@ type Config struct {
 	Runtime  string              `yaml:"runtime"`
 	Lang     string              `yaml:"lang"`     // language of agent texts: en (default) or ru
 	OpenSpec string              `yaml:"openspec"` // OpenSpec folder relative to the project root; "": not connected
+	API      *APIDefaults        `yaml:"api"`      // the api runtime: endpoint shared by agents and the judge
 	Agents   map[string]AgentDef `yaml:"agents"`
 	Flows    *Flows              `yaml:"flows"`
+}
+
+// APIDefaults is the `api:` block: the OpenAI-compatible endpoint that
+// agents on the api runtime use unless their api.json says otherwise.
+type APIDefaults struct {
+	BaseURL   string `yaml:"base_url"`
+	APIKeyEnv string `yaml:"api_key_env"` // the variable with the key; the key is never stored
+	Model     string `yaml:"model"`       // used by the judge and agents without a model
 }
 
 // AgentDef is one entry under `agents:`.

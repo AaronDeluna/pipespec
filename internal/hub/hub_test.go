@@ -107,7 +107,7 @@ func TestEditConfig(t *testing.T) {
 		"runtime: claude\nagents:\n  a:\n    description: x\n  b: {description: y}\nflows:\n  pipeline:\n    - a\n",
 		"runtime: claude\nflows:\n  pipeline: []",
 	} {
-		out, err := addAgent([]byte(cfg), "new-one", "Says: hi", "default")
+		out, err := addAgent([]byte(cfg), "new-one", [][2]string{{"description", "Says: hi"}, {"source", "default"}})
 		if err != nil {
 			t.Fatalf("%q: %v", cfg, err)
 		}

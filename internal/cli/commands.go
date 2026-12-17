@@ -26,7 +26,7 @@ import (
 func newInitCmd(opts *options) *cobra.Command {
 	var o scaffold.Options
 	var noInput bool
-	var openspecDir string
+	var openspecDir, apiTools string
 	cmd := &cobra.Command{
 		Use:   "init",
 		Short: "Create pipespec/: pick a language, agent CLI, model and setup",
@@ -46,7 +46,7 @@ func newInitCmd(opts *options) *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
 			ask := map[string]bool{}
-			for _, f := range []string{"lang", "runtime", "model", "empty", "openspec"} {
+			for _, f := range []string{"lang", "runtime", "model", "empty", "openspec", "api-url", "api-tools"} {
 				ask[f] = !cmd.Flags().Changed(f)
 			}
 			root, err := filepath.Abs(opts.dir)
@@ -76,6 +76,9 @@ func newInitCmd(opts *options) *cobra.Command {
 					return err
 				}
 			}
+			if cmd.Flags().Changed("api-tools") || !ask["api-url"] {
+				o.API.Tools = splitList(apiTools)
+			}
 			dir := filepath.Join(opts.dir, flow.DirName)
 			created, err := scaffold.Init(dir, o)
 			if err != nil {
@@ -89,6 +92,9 @@ func newInitCmd(opts *options) *cobra.Command {
 	cmd.Flags().StringVar(&o.Runtime, "runtime", "claude", "agent CLI: "+strings.Join(scaffold.Runtimes, ", "))
 	cmd.Flags().StringVar(&o.Model, "model", "", "default model of the agents (empty: the CLI's own default)")
 	cmd.Flags().BoolVar(&o.Empty, "empty", false, "only a commented pipespec.yaml, no example agents")
+	cmd.Flags().StringVar(&o.API.BaseURL, "api-url", "", "runtime api: base URL of an OpenAI-compatible API, e.g. https://llm.corp/v1")
+	cmd.Flags().StringVar(&o.API.KeyEnv, "api-key-env", "", "runtime api: environment variable with the key (default PIPESPEC_API_KEY)")
+	cmd.Flags().StringVar(&apiTools, "api-tools", "read,write", "runtime api: what agents may do: read, write, shell")
 	cmd.Flags().StringVar(&openspecDir, "openspec", "", "OpenSpec folder to connect, relative to the project (none: do not connect)")
 	cmd.Flags().BoolVar(&noInput, "no-input", false, "do not ask, use flags and defaults")
 	return cmd

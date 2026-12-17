@@ -1,6 +1,14 @@
 # Конфиг PipeSpec. Формат: https://github.com/AaronDeluna/pipespec/blob/master/docs/ru/config.md
 runtime: {{.Runtime}}
 lang: {{.Lang}}
+{{- if .APIBaseURL}}
+api:                      # рантайм api: OpenAI-совместимый эндпоинт
+  base_url: {{.APIBaseURL}}
+  api_key_env: {{.APIKeyEnv}}   # переменная с ключом; сам ключ нигде не хранится
+{{- if .Model}}
+  model: {{.Model}}   # для судьи и агентов без своей модели
+{{- end}}
+{{- end}}
 {{- if .OpenSpec}}
 openspec: {{.OpenSpec}}   # чейнджи OpenSpec запускаются задачами: pipespec change [имя]
 {{- end}}

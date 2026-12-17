@@ -223,8 +223,11 @@ func hubMenu(cmd *cobra.Command, t *tui, p *flow.Project) error {
 			}
 			items = append(items, choice{Label: label, Hint: hint, Value: e.Name})
 		}
-		gitPos, exitPos := len(items), len(items)+1
-		items = append(items, choice{Label: "+ Add an agent from git…", Hint: "a repository with agents/<name>/AGENT.md"}, choice{Label: "Exit"})
+		gitPos, newPos, exitPos := len(items), len(items)+1, len(items)+2
+		items = append(items,
+			choice{Label: "+ Add an agent from git…", Hint: "a repository with agents/<name>/AGENT.md"},
+			choice{Label: "+ Create a new agent…", Hint: "your own: instructions, CLI or API, model"},
+			choice{Label: "Exit"})
 		i, err := t.menu("PipeSpec hub · ✓ connected", items, min(pos, len(items)-1))
 		if errors.Is(err, errCancelled) || i == exitPos {
 			return nil
@@ -235,6 +238,20 @@ func hubMenu(cmd *cobra.Command, t *tui, p *flow.Project) error {
 		pos = i
 		if i == gitPos {
 			if err := hubGit(cmd, t, p); err != nil && !errors.Is(err, errCancelled) {
+				fmt.Fprintf(out, "%s %v\n", t.s.yellow("✗"), err)
+			}
+			continue
+		}
+		if i == newPos {
+			var n hub.NewAgent
+			err := askNewAgent(t, p, &n, func(string) bool { return false })
+			if err == nil {
+				var done []string
+				if done, err = hub.Create(p, n); err == nil {
+					printCreated(out, t.s, n, done)
+				}
+			}
+			if err != nil && !errors.Is(err, errCancelled) {
 				fmt.Fprintf(out, "%s %v\n", t.s.yellow("✗"), err)
 			}
 			continue

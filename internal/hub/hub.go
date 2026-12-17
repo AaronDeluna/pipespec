@@ -117,7 +117,8 @@ func connect(p *flow.Project, name, desc, source string, files fs.FS, replace bo
 		os.RemoveAll(dir)
 		return err
 	}
-	if err := editConfig(p, func(cfg []byte) ([]byte, error) { return addAgent(cfg, name, desc, source) }); err != nil {
+	fields := [][2]string{{"description", desc}, {"source", source}}
+	if err := editConfig(p, func(cfg []byte) ([]byte, error) { return addAgent(cfg, name, fields) }); err != nil {
 		os.RemoveAll(dir)
 		return err
 	}
@@ -247,9 +248,17 @@ func editConfig(p *flow.Project, change func([]byte) ([]byte, error)) error {
 var agentsKey = regexp.MustCompile(`^agents:\s*(\{\s*\})?\s*(#.*)?$`)
 
 // addAgent puts an entry at the end of the `agents:` block, keeping the
-// rest of the file (comments, order) as it is.
-func addAgent(cfg []byte, name, desc, source string) ([]byte, error) {
-	entry := fmt.Sprintf("  %s:\n    description: %s\n    source: %s\n", name, scalar(desc), scalar(source))
+// rest of the file (comments, order) as it is. Empty fields are left out.
+func addAgent(cfg []byte, name string, fields [][2]string) ([]byte, error) {
+	entry := "  " + name + ":\n"
+	for _, f := range fields {
+		if f[1] != "" {
+			entry += fmt.Sprintf("    %s: %s\n", f[0], scalar(f[1]))
+		}
+	}
+	if !strings.Contains(entry, "\n    ") {
+		entry = "  " + name + ": {}\n"
+	}
 	lines := strings.SplitAfter(string(cfg), "\n")
 	start := -1
 	for i, l := range lines {

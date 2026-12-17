@@ -5,6 +5,7 @@ package scaffold
 import (
 	"bytes"
 	"embed"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -13,13 +14,15 @@ import (
 	"slices"
 	"strings"
 	"text/template"
+
+	"github.com/AaronDeluna/pipespec/internal/adapter"
 )
 
 //go:embed all:templates
 var templates embed.FS
 
 // Runtimes init can generate agent folders for.
-var Runtimes = []string{"claude", "codex", "qwen", "gigacode", "script"}
+var Runtimes = []string{"claude", "codex", "qwen", "gigacode", "api", "script"}
 
 // Languages of the generated texts: agent instructions, checklists, comments.
 var Languages = []string{"en", "ru"}
@@ -35,6 +38,16 @@ type Options struct {
 	Empty   bool   // no example agents and flow, only a commented pipespec.yaml
 
 	OpenSpec string // OpenSpec folder relative to the project root; "": not connected
+
+	API API // the api runtime: where the model is and what agents may do
+}
+
+// API is what init asks for the api runtime. The key is never stored: only
+// the name of the environment variable that holds it.
+type API struct {
+	BaseURL string
+	KeyEnv  string
+	Tools   []string // read, write, shell
 }
 
 // Init creates dir (usually <project>/pipespec). It refuses to touch an
@@ -69,12 +82,14 @@ func Init(dir string, o Options) ([]string, error) {
 		return nil
 	}
 	data := map[string]any{
-		"Runtime":   o.Runtime,
-		"Lang":      o.Lang,
-		"Model":     o.Model,
-		"Ru":        o.Lang == "ru",
-		"ModelHint": modelHint(o),
-		"OpenSpec":  o.OpenSpec,
+		"Runtime":    o.Runtime,
+		"Lang":       o.Lang,
+		"Model":      o.Model,
+		"Ru":         o.Lang == "ru",
+		"ModelHint":  modelHint(o),
+		"OpenSpec":   o.OpenSpec,
+		"APIBaseURL": o.API.BaseURL,
+		"APIKeyEnv":  apiKeyEnv(o.API),
 	}
 	render := func(name string) ([]byte, error) {
 		t, err := template.ParseFS(templates, name)
@@ -127,6 +142,16 @@ func Init(dir string, o Options) ([]string, error) {
 	}
 
 	// The runtime's native config in every agent, with the chosen model.
+	if o.Runtime == "api" {
+		for _, a := range exampleAgents {
+			// The endpoint lives in the api block of pipespec.yaml; agents keep model and tools.
+			if err := WriteAPIConfig(filepath.Join(dir, "agents", a), o.Model, API{Tools: o.API.Tools}); err != nil {
+				return nil, err
+			}
+			created = append(created, filepath.ToSlash(filepath.Join(filepath.Base(dir), "agents", a, adapter.APIConfigFile)))
+		}
+		return created, os.MkdirAll(filepath.Join(dir, "tasks"), 0o755)
+	}
 	runtimeDir := path.Join("templates/runtime", o.Runtime)
 	entries, err := templates.ReadDir(runtimeDir)
 	if err != nil {
@@ -174,6 +199,11 @@ func modelHint(o Options) string {
 			return `Укажи её в agents/<имя>/config.toml: model = "` + o.Model + `"`
 		}
 		return `Set it in agents/<name>/config.toml: model = "` + o.Model + `"`
+	case "api":
+		if ru {
+			return `Укажи её в agents/<имя>/api.json: "model": "` + o.Model + `"`
+		}
+		return `Set it in agents/<name>/api.json: "model": "` + o.Model + `"`
 	case "qwen", "gigacode":
 		if ru {
 			return `Укажи её в agents/<имя>/settings.json: {"model": {"name": "` + o.Model + `"}}`
@@ -181,4 +211,44 @@ func modelHint(o Options) string {
 		return `Set it in agents/<name>/settings.json: {"model": {"name": "` + o.Model + `"}}`
 	}
 	return ""
+}
+
+// WriteAPIConfig writes api.json of an agent on the api runtime.
+func WriteAPIConfig(agentDir, model string, a API) error {
+	tools := a.Tools
+	if tools == nil {
+		tools = []string{"read", "write"}
+	}
+	cfg := adapter.APIConfig{BaseURL: a.BaseURL, Model: model, APIKeyEnv: a.KeyEnv, Tools: tools}
+	data, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(agentDir, 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(agentDir, adapter.APIConfigFile), append(data, '\n'), 0o644)
+}
+
+// ProjectAPI returns the api settings of the first agent on the api runtime,
+// so that a new agent talks to the same endpoint.
+func ProjectAPI(dir string, agents []string) API {
+	for _, name := range agents {
+		data, err := os.ReadFile(filepath.Join(dir, "agents", name, adapter.APIConfigFile))
+		if err != nil {
+			continue
+		}
+		var c adapter.APIConfig
+		if json.Unmarshal(data, &c) == nil {
+			return API{BaseURL: c.BaseURL, KeyEnv: c.APIKeyEnv, Tools: c.Tools}
+		}
+	}
+	return API{}
+}
+
+func apiKeyEnv(a API) string {
+	if a.KeyEnv == "" {
+		return "PIPESPEC_API_KEY"
+	}
+	return a.KeyEnv
 }

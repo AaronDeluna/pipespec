@@ -23,12 +23,17 @@ type Settings struct {
 	Model   string // model of the agents on the default runtime; "" is the CLI default
 
 	OpenSpec string // OpenSpec folder relative to the project root; "": not connected
+
+	apiURL, apiKeyEnv string // the api block, read only: to translate its comments
 }
 
 // Current reads the settings of a project. mixed is true when the agents on
 // the default runtime use different models; Model is then the first one.
 func Current(p *flow.Project) (s Settings, mixed bool) {
 	s = Settings{Lang: p.Config.Lang, Runtime: p.Config.Runtime, OpenSpec: p.Config.OpenSpec}
+	if a := p.Config.API; a != nil {
+		s.apiURL, s.apiKeyEnv = a.BaseURL, a.APIKeyEnv
+	}
 	if s.Lang == "" {
 		s.Lang = "en"
 	}
@@ -88,6 +93,13 @@ func ReadModel(agentDir, runtime string) string {
 		if m := codexModelSet.FindSubmatch(data); m != nil {
 			return string(m[1])
 		}
+	case "api":
+		var cfg struct {
+			Model string `json:"model"`
+		}
+		data, _ := os.ReadFile(filepath.Join(agentDir, "api.json"))
+		_ = json.Unmarshal(data, &cfg)
+		return cfg.Model
 	}
 	return ""
 }
@@ -137,6 +149,27 @@ func writeModel(agentDir, runtime, lang, model string) (string, error) {
 			data = append(bytes.TrimRight(data, "\n"), []byte("\n"+line+"\n")...)
 		}
 		return "model", os.WriteFile(file, data, 0o644)
+	case "api":
+		file := filepath.Join(agentDir, "api.json")
+		data, err := os.ReadFile(file)
+		if os.IsNotExist(err) {
+			api := ProjectAPI(filepath.Dir(filepath.Dir(agentDir)), siblings(agentDir))
+			return "created", WriteAPIConfig(agentDir, model, api)
+		}
+		if err != nil {
+			return "", err
+		}
+		cfg := map[string]any{}
+		if err := json.Unmarshal(data, &cfg); err != nil {
+			return "", fmt.Errorf("%s: %w", file, err)
+		}
+		if model == "" {
+			delete(cfg, "model")
+		} else {
+			cfg["model"] = model
+		}
+		out, _ := json.MarshalIndent(cfg, "", "  ")
+		return "model", os.WriteFile(file, append(out, '\n'), 0o644)
 	case "script":
 		file := filepath.Join(agentDir, "run")
 		if _, err := os.Stat(file); err == nil {
@@ -195,6 +228,7 @@ func renderTemplate(name string, o Options) ([]byte, error) {
 	err = t.Execute(&b, map[string]any{
 		"Runtime": o.Runtime, "Lang": o.Lang, "Model": o.Model,
 		"Ru": o.Lang == "ru", "ModelHint": modelHint(o), "OpenSpec": o.OpenSpec,
+		"APIBaseURL": o.API.BaseURL, "APIKeyEnv": apiKeyEnv(o.API),
 	})
 	return b.Bytes(), err
 }
@@ -342,8 +376,8 @@ func walkTemplates(dir string, fn func(rel string, data []byte) error) error {
 // Lines the user wrote or changed stay as they are.
 func translateLines(cfg []byte, old, new Settings) []byte {
 	for _, tmpl := range []string{"pipespec.yaml.tmpl", "empty.yaml.tmpl"} {
-		a, err1 := renderTemplate(path.Join("templates", old.Lang, tmpl), Options{Lang: old.Lang, Runtime: old.Runtime, Model: old.Model, OpenSpec: old.OpenSpec})
-		b, err2 := renderTemplate(path.Join("templates", new.Lang, tmpl), Options{Lang: new.Lang, Runtime: old.Runtime, Model: old.Model, OpenSpec: old.OpenSpec})
+		a, err1 := renderTemplate(path.Join("templates", old.Lang, tmpl), Options{Lang: old.Lang, Runtime: old.Runtime, Model: old.Model, OpenSpec: old.OpenSpec, API: API{BaseURL: old.apiURL, KeyEnv: old.apiKeyEnv}})
+		b, err2 := renderTemplate(path.Join("templates", new.Lang, tmpl), Options{Lang: new.Lang, Runtime: old.Runtime, Model: old.Model, OpenSpec: old.OpenSpec, API: API{BaseURL: old.apiURL, KeyEnv: old.apiKeyEnv}})
 		if err1 != nil || err2 != nil {
 			continue
 		}
@@ -373,4 +407,16 @@ func OpenSpecLine(lang, dir string) string {
 		}
 	}
 	return "openspec: " + dir
+}
+
+// siblings lists the other agent folders next to agentDir.
+func siblings(agentDir string) []string {
+	entries, _ := os.ReadDir(filepath.Dir(agentDir))
+	var out []string
+	for _, e := range entries {
+		if e.IsDir() && e.Name() != filepath.Base(agentDir) {
+			out = append(out, e.Name())
+		}
+	}
+	return out
 }

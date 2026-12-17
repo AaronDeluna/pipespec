@@ -114,6 +114,7 @@ func init() {
 	Register("qwen", Qwen{Bin: "qwen"})
 	Register("gigacode", Qwen{Bin: "gigacode"})
 	Register("script", Script{})
+	Register("api", API{})
 }
 
 // binary finds the CLI: the env variable first, then PATH, then

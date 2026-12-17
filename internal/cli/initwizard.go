@@ -29,6 +29,7 @@ var initText = map[string]map[string]string{
 		"other":        "Other…",
 		"otherHint":    "type a model name",
 		"script.hint":  "a shell script, no LLM: to try PipeSpec for free",
+		"api.hint":     "an OpenAI-compatible API, no agent CLI",
 		"done":         "PipeSpec is set up in",
 		"next":         "Next steps:",
 		"n.flow":       "Look at the flow:",
@@ -71,6 +72,7 @@ var initText = map[string]map[string]string{
 		"other":        "Другая…",
 		"otherHint":    "ввести название",
 		"script.hint":  "shell-скрипт без LLM: попробовать PipeSpec бесплатно",
+		"api.hint":     "OpenAI-совместимый API, без CLI агента",
 		"done":         "PipeSpec настроен в",
 		"next":         "Дальше:",
 		"n.flow":       "Посмотри флоу:",
@@ -136,6 +138,7 @@ func askInit(t *tui, o *scaffold.Options, ask map[string]bool) error {
 			{Label: "Codex", Hint: "codex", Value: "codex"},
 			{Label: "Qwen Code", Hint: "qwen", Value: "qwen"},
 			{Label: "GigaCode", Hint: "gigacode", Value: "gigacode"},
+			{Label: "API", Hint: tx["api.hint"], Value: "api"},
 			{Label: "Script", Hint: tx["script.hint"], Value: "script"},
 		}
 		i, err := t.selectOne(tx["runtime"], rts, 0)
@@ -143,6 +146,17 @@ func askInit(t *tui, o *scaffold.Options, ask map[string]bool) error {
 			return err
 		}
 		o.Runtime = rts[i].Value
+	}
+
+	if o.Runtime == "api" && ask["api-url"] {
+		api, err := askAPI(t, scaffold.API{}, ask["api-tools"])
+		if err != nil {
+			return err
+		}
+		if !ask["api-tools"] {
+			api.Tools = o.API.Tools
+		}
+		o.API = api
 	}
 
 	if ask["model"] && o.Runtime != "script" {
@@ -181,6 +195,13 @@ func askInit(t *tui, o *scaffold.Options, ask map[string]bool) error {
 
 // askModel asks for the model of a runtime; current is preselected.
 func askModel(t *tui, tx map[string]string, runtime, current string, collapse bool) (string, error) {
+	if runtime == "api" { // no list to offer: the endpoint knows its models
+		m, err := t.input(strings.TrimSuffix(tx["model.other"], ":") + " (empty: api.model of pipespec.yaml):")
+		if err != nil {
+			return current, err
+		}
+		return m, nil
+	}
 	models := append(modelChoices(runtime), choice{Label: tx["cli.default"], Hint: tx["cli.defHint"]})
 	models = append(models, choice{Label: tx["other"], Hint: tx["otherHint"], Value: "\x00other"})
 	def := 0
@@ -252,6 +273,13 @@ func printInitDone(out io.Writer, s style, o scaffold.Options, created []string)
 	fmt.Fprintf(out, "%s %s %s\n", s.green("✔"), s.bold(tx["done"]), s.cyan("pipespec/"))
 	for _, f := range created {
 		fmt.Fprintln(out, s.dim("  + "+f))
+	}
+	if o.Runtime == "api" {
+		env := o.API.KeyEnv
+		if env == "" {
+			env = "PIPESPEC_API_KEY"
+		}
+		fmt.Fprintf(out, "\n%s %s\n", s.bold("Key:"), s.cyan("export "+env+"=..."))
 	}
 	fmt.Fprintf(out, "\n%s\n", s.bold(tx["next"]))
 	step := func(n int, text, cmd string) {

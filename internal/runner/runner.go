@@ -575,7 +575,7 @@ func (r *Runner) Answer(ctx context.Context, taskID, to, question string, asker 
 // env is passed to agents and gates. Gates can use it, for example
 // `gate: ./check.sh $PIPESPEC_STAGE_DIR`.
 func (r *Runner) env(t *task.Task, agentName, stageDir string) []string {
-	return []string{
+	env := []string{
 		"PIPESPEC_PROJECT_DIR=" + r.Project.Root,
 		"PIPESPEC_TASK_ID=" + t.ID,
 		"PIPESPEC_TASK_DIR=" + t.Dir,
@@ -583,6 +583,14 @@ func (r *Runner) env(t *task.Task, agentName, stageDir string) []string {
 		"PIPESPEC_HANDOFF=" + filepath.Join(stageDir, task.HandoffFile),
 		"PIPESPEC_AGENT=" + agentName,
 	}
+	if a := r.Project.Config.API; a != nil { // the api block of pipespec.yaml, for the api runtime
+		for k, v := range map[string]string{"PIPESPEC_API_BASE_URL": a.BaseURL, "PIPESPEC_API_KEY_ENV": a.APIKeyEnv, "PIPESPEC_API_MODEL": a.Model} {
+			if v != "" {
+				env = append(env, k+"="+v)
+			}
+		}
+	}
+	return env
 }
 
 func (r *Runner) printf(format string, args ...any) {

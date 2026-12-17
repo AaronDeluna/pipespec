@@ -16,7 +16,7 @@ import (
 
 var langNames = map[string]string{"en": "English", "ru": "Русский"}
 
-var runtimeNames = map[string]string{"claude": "Claude Code", "codex": "Codex", "qwen": "Qwen Code", "gigacode": "GigaCode", "script": "Script"}
+var runtimeNames = map[string]string{"claude": "Claude Code", "codex": "Codex", "qwen": "Qwen Code", "gigacode": "GigaCode", "api": "API", "script": "Script"}
 
 func newSettingsCmd(opts *options) *cobra.Command {
 	var want scaffold.Settings
@@ -150,6 +150,7 @@ func settingsMenu(t *tui, root string, cur scaffold.Settings, mixed bool) (scaff
 			rts := []choice{
 				{Label: "Claude Code", Value: "claude"}, {Label: "Codex", Value: "codex"},
 				{Label: "Qwen Code", Value: "qwen"}, {Label: "GigaCode", Value: "gigacode"},
+				{Label: "API", Hint: tx["api.hint"], Value: "api"},
 				{Label: "Script", Hint: tx["script.hint"], Value: "script"},
 			}
 			def := 0
