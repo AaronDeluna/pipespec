@@ -47,6 +47,15 @@ var initText = map[string]map[string]string{
 		"s.saved":      "Settings saved",
 		"s.nothing":    "Nothing changed.",
 		"s.note":       "Agents with their own runtime: in pipespec.yaml keep their settings.",
+		"os.found":     "Found OpenSpec in %s. Connect it?",
+		"os.yes":       "Yes",
+		"os.yesHint":   "run changes as tasks: pipespec change [name]",
+		"os.no":        "No",
+		"os.other":     "Another folder…",
+		"os.otherHint": "type the path to the OpenSpec folder",
+		"os.path":      "Path to the OpenSpec folder:",
+		"os.off":       "not connected",
+		"n.change":     "Run OpenSpec changes:",
 	},
 	"ru": {
 		"runtime":      "Какой CLI будет запускать агентов?",
@@ -80,6 +89,15 @@ var initText = map[string]map[string]string{
 		"s.saved":      "Настройки сохранены",
 		"s.nothing":    "Ничего не изменилось.",
 		"s.note":       "Агенты со своим runtime: в pipespec.yaml сохраняют свои настройки.",
+		"os.found":     "Нашёл OpenSpec в %s. Подключить?",
+		"os.yes":       "Да",
+		"os.yesHint":   "чейнджи запускаются задачами: pipespec change [имя]",
+		"os.no":        "Нет",
+		"os.other":     "Другая папка…",
+		"os.otherHint": "ввести путь к папке OpenSpec",
+		"os.path":      "Путь к папке OpenSpec:",
+		"os.off":       "не подключён",
+		"n.change":     "Запусти чейнджи OpenSpec:",
 	},
 }
 
@@ -145,6 +163,17 @@ func askInit(t *tui, o *scaffold.Options, ask map[string]bool) error {
 			return err
 		}
 		o.Empty = i == 1
+	}
+
+	if ask["openspec"] && o.OpenSpec != "" {
+		yes := []choice{{Label: tx["os.yes"], Hint: tx["os.yesHint"]}, {Label: tx["os.no"]}}
+		i, err := t.selectOne(fmt.Sprintf(tx["os.found"], "./"+o.OpenSpec), yes, 0)
+		if err != nil {
+			return err
+		}
+		if i == 1 {
+			o.OpenSpec = ""
+		}
 	}
 	fmt.Fprintln(t.out)
 	return nil
@@ -236,6 +265,10 @@ func printInitDone(out io.Writer, s style, o scaffold.Options, created []string)
 	}
 	step(1, tx["n.flow"], "pipespec/pipespec.yaml")
 	step(2, tx["n.validate"], "pipespec flow validate")
+	if o.OpenSpec != "" {
+		step(3, tx["n.change"], "pipespec change")
+		return
+	}
 	step(3, tx["n.run"], `pipespec run TASK-1 -m "..."`)
 }
 

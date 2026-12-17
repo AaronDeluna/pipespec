@@ -21,12 +21,14 @@ type Settings struct {
 	Lang    string // language of agent texts
 	Runtime string // the default agent CLI (`runtime:` in pipespec.yaml)
 	Model   string // model of the agents on the default runtime; "" is the CLI default
+
+	OpenSpec string // OpenSpec folder relative to the project root; "": not connected
 }
 
 // Current reads the settings of a project. mixed is true when the agents on
 // the default runtime use different models; Model is then the first one.
 func Current(p *flow.Project) (s Settings, mixed bool) {
-	s = Settings{Lang: p.Config.Lang, Runtime: p.Config.Runtime}
+	s = Settings{Lang: p.Config.Lang, Runtime: p.Config.Runtime, OpenSpec: p.Config.OpenSpec}
 	if s.Lang == "" {
 		s.Lang = "en"
 	}
@@ -58,6 +60,8 @@ var (
 	codexModelSet  = regexp.MustCompile(`(?m)^[ \t]*model[ \t]*=[ \t]*"([^"]*)"`)
 	yamlRuntime    = regexp.MustCompile(`(?m)^runtime:.*$`)
 	yamlLang       = regexp.MustCompile(`(?m)^lang:.*\n?`)
+	yamlLangLine   = regexp.MustCompile(`(?m)^lang:.*$`)
+	yamlOpenSpec   = regexp.MustCompile(`(?m)^openspec:.*\n?`)
 )
 
 // ReadModel returns the model in an agent's native config, "" if none is set.
@@ -184,7 +188,7 @@ func renderTemplate(name string, o Options) ([]byte, error) {
 	var b bytes.Buffer
 	err = t.Execute(&b, map[string]any{
 		"Runtime": o.Runtime, "Lang": o.Lang, "Model": o.Model,
-		"Ru": o.Lang == "ru", "ModelHint": modelHint(o),
+		"Ru": o.Lang == "ru", "ModelHint": modelHint(o), "OpenSpec": o.OpenSpec,
 	})
 	return b.Bytes(), err
 }
@@ -225,6 +229,13 @@ func Apply(p *flow.Project, old, new Settings) ([]string, error) {
 		loc := yamlRuntime.FindIndex(cfg)
 		cfg = append(cfg[:loc[1]:loc[1]], append([]byte("\nlang: "+new.Lang), cfg[loc[1]:]...)...)
 	}
+	if new.OpenSpec != old.OpenSpec {
+		cfg = yamlOpenSpec.ReplaceAll(cfg, nil)
+		if new.OpenSpec != "" {
+			loc := yamlLangLine.FindIndex(cfg)
+			cfg = append(cfg[:loc[1]:loc[1]], append([]byte("\n"+OpenSpecLine(new.Lang, new.OpenSpec)), cfg[loc[1]:]...)...)
+		}
+	}
 	if !bytes.Equal(cfg, orig) {
 		if _, err := flow.Parse(cfg); err != nil {
 			return nil, fmt.Errorf("the new pipespec.yaml would not parse, nothing changed: %w", err)
@@ -232,7 +243,11 @@ func Apply(p *flow.Project, old, new Settings) ([]string, error) {
 		if err := os.WriteFile(cfgPath, cfg, 0o644); err != nil {
 			return nil, err
 		}
-		done = append(done, fmt.Sprintf("pipespec.yaml: runtime %s, lang %s", new.Runtime, new.Lang))
+		line := fmt.Sprintf("pipespec.yaml: runtime %s, lang %s", new.Runtime, new.Lang)
+		if new.OpenSpec != "" {
+			line += ", openspec " + new.OpenSpec
+		}
+		done = append(done, line)
 	}
 
 	// Model and native config of every agent on the default runtime.
@@ -321,8 +336,8 @@ func walkTemplates(dir string, fn func(rel string, data []byte) error) error {
 // Lines the user wrote or changed stay as they are.
 func translateLines(cfg []byte, old, new Settings) []byte {
 	for _, tmpl := range []string{"pipespec.yaml.tmpl", "empty.yaml.tmpl"} {
-		a, err1 := renderTemplate(path.Join("templates", old.Lang, tmpl), Options{Lang: old.Lang, Runtime: old.Runtime, Model: old.Model})
-		b, err2 := renderTemplate(path.Join("templates", new.Lang, tmpl), Options{Lang: new.Lang, Runtime: old.Runtime, Model: old.Model})
+		a, err1 := renderTemplate(path.Join("templates", old.Lang, tmpl), Options{Lang: old.Lang, Runtime: old.Runtime, Model: old.Model, OpenSpec: old.OpenSpec})
+		b, err2 := renderTemplate(path.Join("templates", new.Lang, tmpl), Options{Lang: new.Lang, Runtime: old.Runtime, Model: old.Model, OpenSpec: old.OpenSpec})
 		if err1 != nil || err2 != nil {
 			continue
 		}
@@ -339,4 +354,17 @@ func translateLines(cfg []byte, old, new Settings) []byte {
 		cfg = []byte(strings.Join(lines, "\n"))
 	}
 	return cfg
+}
+
+// OpenSpecLine is the `openspec:` line of pipespec.yaml, as init writes it.
+func OpenSpecLine(lang, dir string) string {
+	b, err := renderTemplate(path.Join("templates", lang, "empty.yaml.tmpl"), Options{Lang: lang, Runtime: "script", OpenSpec: dir})
+	if err == nil {
+		for _, l := range strings.Split(string(b), "\n") {
+			if strings.HasPrefix(l, "openspec:") {
+				return l
+			}
+		}
+	}
+	return "openspec: " + dir
 }

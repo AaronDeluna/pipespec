@@ -76,3 +76,15 @@ func (p *Project) Agent(name string) agent.Agent {
 
 // TasksDir returns pipespec/tasks.
 func (p *Project) TasksDir() string { return filepath.Join(p.Dir, TasksDir) }
+
+// OpenSpecDir returns the connected OpenSpec folder, or "" when OpenSpec is
+// not connected in pipespec.yaml.
+func (p *Project) OpenSpecDir() string {
+	if p.Config.OpenSpec == "" {
+		return ""
+	}
+	if filepath.IsAbs(p.Config.OpenSpec) {
+		return p.Config.OpenSpec
+	}
+	return filepath.Join(p.Root, filepath.FromSlash(p.Config.OpenSpec))
+}

@@ -2,8 +2,10 @@ package cli
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +15,7 @@ import (
 
 	"github.com/AaronDeluna/pipespec/internal/adapter"
 	"github.com/AaronDeluna/pipespec/internal/flow"
+	"github.com/AaronDeluna/pipespec/internal/openspec"
 	"github.com/AaronDeluna/pipespec/internal/permit"
 	"github.com/AaronDeluna/pipespec/internal/runner"
 	"github.com/AaronDeluna/pipespec/internal/scaffold"
@@ -23,25 +26,46 @@ import (
 func newInitCmd(opts *options) *cobra.Command {
 	var o scaffold.Options
 	var noInput bool
+	var openspecDir string
 	cmd := &cobra.Command{
 		Use:   "init",
 		Short: "Create pipespec/: pick a language, agent CLI, model and setup",
 		Long: "Creates pipespec/ in the project. In a terminal it asks a few questions:\n" +
 			"the language of agent instructions, the agent CLI, its default model, and\n" +
 			"whether to start from an example flow or an empty config.\n" +
-			"Flags answer the questions up front; --no-input takes defaults for the rest.",
+			"If the project has an openspec/ folder, it asks whether to connect OpenSpec:\n" +
+			"then its changes run as tasks with `pipespec change`.\n" +
+			"Flags answer the questions up front; --no-input takes defaults for the rest\n" +
+			"(a found openspec/ is connected).",
 		Example: "  pipespec init\n" +
 			"  pipespec init --lang ru --runtime codex --model gpt-6-luna\n" +
-			"  pipespec init --runtime claude --empty --no-input",
+			"  pipespec init --runtime claude --empty --no-input\n" +
+			"  pipespec init --openspec specs/openspec    # OpenSpec in another folder\n" +
+			"  pipespec init --openspec none              # do not connect OpenSpec",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
 			ask := map[string]bool{}
-			for _, f := range []string{"lang", "runtime", "model", "empty"} {
+			for _, f := range []string{"lang", "runtime", "model", "empty", "openspec"} {
 				ask[f] = !cmd.Flags().Changed(f)
 			}
+			root, err := filepath.Abs(opts.dir)
+			if err != nil {
+				return err
+			}
+			switch {
+			case ask["openspec"]:
+				o.OpenSpec = openspec.Detect(root)
+			case openspecDir == "none" || openspecDir == "":
+			default:
+				d := filepath.ToSlash(filepath.Clean(openspecDir))
+				if err := checkOpenSpec(root, d); err != nil {
+					return fmt.Errorf("--openspec: %w", err)
+				}
+				o.OpenSpec = d
+			}
 			color := false
-			if !noInput && isTerminal(os.Stdin) && (ask["lang"] || ask["runtime"] || ask["model"] || ask["empty"]) {
+			if !noInput && isTerminal(os.Stdin) && (ask["lang"] || ask["runtime"] || ask["model"] || ask["empty"] || (ask["openspec"] && o.OpenSpec != "")) {
 				t := newTUI(os.Stdin, out)
 				color = t.s.on
 				if err := askInit(t, &o, ask); err != nil {
@@ -65,6 +89,7 @@ func newInitCmd(opts *options) *cobra.Command {
 	cmd.Flags().StringVar(&o.Runtime, "runtime", "claude", "agent CLI: "+strings.Join(scaffold.Runtimes, ", "))
 	cmd.Flags().StringVar(&o.Model, "model", "", "default model of the agents (empty: the CLI's own default)")
 	cmd.Flags().BoolVar(&o.Empty, "empty", false, "only a commented pipespec.yaml, no example agents")
+	cmd.Flags().StringVar(&openspecDir, "openspec", "", "OpenSpec folder to connect, relative to the project (none: do not connect)")
 	cmd.Flags().BoolVar(&noInput, "no-input", false, "do not ask, use flags and defaults")
 	return cmd
 }
@@ -149,37 +174,18 @@ func newRunCmd(opts *options) *cobra.Command {
 				fmt.Fprintf(out, "Tasks to run: %s\n", strings.Join(ids, ", "))
 			}
 
-			r := runner.New(p, out)
-			if !noBus {
-				if r.BusCommand, err = os.Executable(); err != nil {
-					return err
-				}
+			s, err := newSession(cmd, p, noBus, noInput)
+			if err != nil {
+				return err
 			}
-			interactive := !noInput && isTerminal(os.Stdin)
-			var in *bufio.Reader
-			if interactive {
-				in = bufio.NewReader(cmd.InOrStdin())
-				if r.BusCommand != "" { // permission requests travel through the bus
-					broker, err := permit.Listen(newTerminalDecider(in, out).Decide)
-					if err != nil {
-						return err
-					}
-					defer broker.Close()
-					r.PermitAddr = broker.Addr()
-				}
-			}
+			defer s.close()
 
 			escalated := 0
 			for _, id := range ids {
 				if len(ids) > 1 {
-					fmt.Fprintf(out, "\n━━ %s %s\n", id, strings.Repeat("━", max(0, 56-len(id))))
+					printHeader(out, id)
 				}
-				var state task.State
-				if interactive {
-					state, err = runInteractive(cmd.Context(), p, r, id, desc, in, out)
-				} else {
-					state, err = r.Run(cmd.Context(), id, desc)
-				}
+				state, err := s.run(cmd.Context(), id, desc)
 				if err != nil {
 					if len(ids) == 1 || cmd.Context().Err() != nil {
 						return err
@@ -204,6 +210,58 @@ func newRunCmd(opts *options) *cobra.Command {
 	cmd.Flags().BoolVar(&noInput, "no-input", false, "never ask in the terminal: stop at human gates, deny agent actions (for CI)")
 	cmd.MarkFlagsMutuallyExclusive("from", "message")
 	return cmd
+}
+
+// session is a runner set up for the terminal: the bus, the permission broker
+// and, when there is a person at the keyboard, review of human gates.
+type session struct {
+	p           *flow.Project
+	r           *runner.Runner
+	in          *bufio.Reader // nil when nobody can be asked
+	out         io.Writer
+	interactive bool
+	closers     []func()
+}
+
+func newSession(cmd *cobra.Command, p *flow.Project, noBus, noInput bool) (*session, error) {
+	out := cmd.OutOrStdout()
+	s := &session{p: p, r: runner.New(p, out), out: out, interactive: !noInput && isTerminal(os.Stdin)}
+	if !noBus {
+		var err error
+		if s.r.BusCommand, err = os.Executable(); err != nil {
+			return nil, err
+		}
+	}
+	if s.interactive {
+		s.in = bufio.NewReader(cmd.InOrStdin())
+		if s.r.BusCommand != "" { // permission requests travel through the bus
+			broker, err := permit.Listen(newTerminalDecider(s.in, out).Decide)
+			if err != nil {
+				return nil, err
+			}
+			s.closers = append(s.closers, func() { broker.Close() })
+			s.r.PermitAddr = broker.Addr()
+		}
+	}
+	return s, nil
+}
+
+func (s *session) run(ctx context.Context, id, desc string) (task.State, error) {
+	if s.interactive {
+		return runInteractive(ctx, s.p, s.r, id, desc, s.in, s.out)
+	}
+	return s.r.Run(ctx, id, desc)
+}
+
+func (s *session) close() {
+	for _, c := range s.closers {
+		c()
+	}
+}
+
+// printHeader separates tasks when several run one after another.
+func printHeader(out io.Writer, id string) {
+	fmt.Fprintf(out, "\n━━ %s %s\n", id, strings.Repeat("━", max(0, 56-len(id))))
 }
 
 func newStatusCmd(opts *options) *cobra.Command {

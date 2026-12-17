@@ -17,10 +17,11 @@ import (
 
 // Config is the parsed pipespec.yaml.
 type Config struct {
-	Runtime string              `yaml:"runtime"`
-	Lang    string              `yaml:"lang"` // language of agent texts: en (default) or ru
-	Agents  map[string]AgentDef `yaml:"agents"`
-	Flows   *Flows              `yaml:"flows"`
+	Runtime  string              `yaml:"runtime"`
+	Lang     string              `yaml:"lang"`     // language of agent texts: en (default) or ru
+	OpenSpec string              `yaml:"openspec"` // OpenSpec folder relative to the project root; "": not connected
+	Agents   map[string]AgentDef `yaml:"agents"`
+	Flows    *Flows              `yaml:"flows"`
 }
 
 // AgentDef is one entry under `agents:`.

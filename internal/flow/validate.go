@@ -46,6 +46,11 @@ func Validate(p *Project, hasAdapter func(runtime string) bool) []Issue {
 	if l := p.Config.Lang; l != "" && l != "en" && l != "ru" {
 		v.errorf("lang: unknown language %q, available: en, ru", l)
 	}
+	if d := p.OpenSpecDir(); d != "" {
+		if fi, err := os.Stat(filepath.Join(d, "changes")); err != nil || !fi.IsDir() {
+			v.errorf("openspec: %s has no changes/ folder, check the path (it is relative to the project root)", p.Config.OpenSpec)
+		}
+	}
 	v.agents()
 	v.flows()
 	return v.issues

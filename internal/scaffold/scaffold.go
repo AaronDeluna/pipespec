@@ -33,6 +33,8 @@ type Options struct {
 	Runtime string // claude, codex or script
 	Model   string // written into each agent's native config; "" keeps the CLI default
 	Empty   bool   // no example agents and flow, only a commented pipespec.yaml
+
+	OpenSpec string // OpenSpec folder relative to the project root; "": not connected
 }
 
 // Init creates dir (usually <project>/pipespec). It refuses to touch an
@@ -72,6 +74,7 @@ func Init(dir string, o Options) ([]string, error) {
 		"Model":     o.Model,
 		"Ru":        o.Lang == "ru",
 		"ModelHint": modelHint(o),
+		"OpenSpec":  o.OpenSpec,
 	}
 	render := func(name string) ([]byte, error) {
 		t, err := template.ParseFS(templates, name)

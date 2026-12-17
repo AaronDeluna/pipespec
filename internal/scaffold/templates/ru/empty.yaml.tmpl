@@ -1,6 +1,9 @@
 # Конфиг PipeSpec. Формат: https://github.com/AaronDeluna/pipespec/blob/master/docs/ru/config.md
 runtime: {{.Runtime}}
 lang: {{.Lang}}
+{{- if .OpenSpec}}
+openspec: {{.OpenSpec}}   # чейнджи OpenSpec запускаются задачами: pipespec change [имя]
+{{- end}}
 {{- if .Model}}
 # Модель для агентов: {{.Model}}. {{.ModelHint}}
 {{- end}}

@@ -68,3 +68,59 @@ func TestApplySettings(t *testing.T) {
 		t.Errorf("current after apply = %+v", cur)
 	}
 }
+
+func TestOpenSpecLine(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, flow.DirName)
+	os.MkdirAll(filepath.Join(root, "openspec", "changes"), 0o755)
+	if _, err := Init(dir, Options{Lang: "ru", Runtime: "codex", OpenSpec: "openspec"}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := flow.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Config.OpenSpec != "openspec" || p.OpenSpecDir() != filepath.Join(root, "openspec") {
+		t.Fatalf("openspec = %q", p.Config.OpenSpec)
+	}
+	cur, _ := Current(p)
+	if cur.OpenSpec != "openspec" {
+		t.Fatalf("current = %+v", cur)
+	}
+
+	// Language change translates the comment and keeps the line.
+	en := cur
+	en.Lang = "en"
+	if _, err := Apply(p, cur, en); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := os.ReadFile(filepath.Join(dir, flow.ConfigFile))
+	if !strings.Contains(string(cfg), OpenSpecLine("en", "openspec")) || strings.Count(string(cfg), "openspec:") != 1 {
+		t.Fatalf("after lang change:\n%s", cfg)
+	}
+
+	// Disconnect, then connect another folder.
+	p, _ = flow.Load(root)
+	off := en
+	off.OpenSpec = ""
+	if _, err := Apply(p, en, off); err != nil {
+		t.Fatal(err)
+	}
+	p, _ = flow.Load(root)
+	if p.Config.OpenSpec != "" {
+		t.Fatal("openspec still connected")
+	}
+	on := off
+	on.OpenSpec = "docs/openspec"
+	if _, err := Apply(p, off, on); err != nil {
+		t.Fatal(err)
+	}
+	p, _ = flow.Load(root)
+	if p.Config.OpenSpec != "docs/openspec" {
+		t.Fatalf("openspec = %q", p.Config.OpenSpec)
+	}
+	issues := flow.Validate(p, adapter.Has)
+	if !flow.HasErrors(issues) {
+		t.Fatal("a missing OpenSpec folder must be an error")
+	}
+}

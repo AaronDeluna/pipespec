@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/AaronDeluna/pipespec/internal/openspec"
 	"github.com/AaronDeluna/pipespec/internal/scaffold"
 )
 
@@ -20,13 +22,15 @@ func newSettingsCmd(opts *options) *cobra.Command {
 	var want scaffold.Settings
 	cmd := &cobra.Command{
 		Use:   "settings",
-		Short: "Change the language, the default agent CLI and the model",
+		Short: "Change the language, the default agent CLI, the model and OpenSpec",
 		Long: "Opens a menu to change the project settings that init asked about:\n" +
-			"the language of agent texts, the default agent CLI and the agents' model.\n" +
+			"the language of agent texts, the default agent CLI, the agents' model\n" +
+			"and the connected OpenSpec folder.\n" +
 			"With flags it changes them without asking; without a terminal it prints them.\n\n" +
 			"A language change translates only AGENT.md files and checklists you did not edit.",
-		Example: "  pipespec settings\n  pipespec settings --model gpt-6-luna\n  pipespec settings --lang ru --runtime claude --model sonnet",
-		Args:    cobra.NoArgs,
+		Example: "  pipespec settings\n  pipespec settings --model gpt-6-luna\n  pipespec settings --lang ru --runtime claude --model sonnet\n" +
+			"  pipespec settings --openspec openspec   # connect OpenSpec\n  pipespec settings --openspec none       # disconnect it",
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			p, err := opts.project()
 			if err != nil {
@@ -45,6 +49,15 @@ func newSettingsCmd(opts *options) *cobra.Command {
 			if cmd.Flags().Changed("model") {
 				next.Model, flags = want.Model, true
 			}
+			if cmd.Flags().Changed("openspec") {
+				next.OpenSpec, flags = want.OpenSpec, true
+				if next.OpenSpec == "none" {
+					next.OpenSpec = ""
+				}
+				if err := checkOpenSpec(p.Root, next.OpenSpec); err != nil {
+					return err
+				}
+			}
 
 			s := style{}
 			switch {
@@ -53,7 +66,7 @@ func newSettingsCmd(opts *options) *cobra.Command {
 				t := newTUI(os.Stdin, out)
 				s = t.s
 				var save bool
-				next, save, err = settingsMenu(t, cur, mixed)
+				next, save, err = settingsMenu(t, p.Root, cur, mixed)
 				if errors.Is(err, errCancelled) || (err == nil && !save) {
 					return nil
 				}
@@ -93,11 +106,12 @@ func newSettingsCmd(opts *options) *cobra.Command {
 	cmd.Flags().StringVar(&want.Lang, "lang", "", "language of agent texts: "+strings.Join(scaffold.Languages, ", "))
 	cmd.Flags().StringVar(&want.Runtime, "runtime", "", "default agent CLI: "+strings.Join(scaffold.Runtimes, ", "))
 	cmd.Flags().StringVar(&want.Model, "model", "", `model of the agents ("" for the CLI default)`)
+	cmd.Flags().StringVar(&want.OpenSpec, "openspec", "", "OpenSpec folder, relative to the project (none: disconnect)")
 	return cmd
 }
 
 // settingsMenu lets the person change settings until they save or leave.
-func settingsMenu(t *tui, cur scaffold.Settings, mixed bool) (scaffold.Settings, bool, error) {
+func settingsMenu(t *tui, root string, cur scaffold.Settings, mixed bool) (scaffold.Settings, bool, error) {
 	next := cur
 	pos := 0
 	for {
@@ -116,6 +130,7 @@ func settingsMenu(t *tui, cur scaffold.Settings, mixed bool) (scaffold.Settings,
 			{Label: pad(tx["s.lang"], 14) + value(langNames[next.Lang], langNames[cur.Lang], false)},
 			{Label: pad(tx["s.cli"], 14) + value(runtimeNames[next.Runtime], runtimeNames[cur.Runtime], false)},
 			{Label: pad(tx["s.model"], 14) + value(model, modelText(cur, tx), mixed && next.Model == cur.Model)},
+			{Label: pad("OpenSpec", 14) + value(openSpecText(next, tx), openSpecText(cur, tx), false)},
 			{Label: tx["s.save"]},
 			{Label: tx["s.quit"]},
 		}
@@ -161,8 +176,12 @@ func settingsMenu(t *tui, cur scaffold.Settings, mixed bool) (scaffold.Settings,
 				next.Model = m
 			}
 		case 3:
-			return next, true, nil
+			if d, err := askOpenSpec(t, tx, root, next.OpenSpec); err == nil {
+				next.OpenSpec = d
+			}
 		case 4:
+			return next, true, nil
+		case 5:
 			return cur, false, nil
 		}
 	}
@@ -176,6 +195,61 @@ func modelText(s scaffold.Settings, tx map[string]string) string {
 		return tx["cli.default"]
 	}
 	return s.Model
+}
+
+func openSpecText(s scaffold.Settings, tx map[string]string) string {
+	if s.OpenSpec == "" {
+		return tx["os.off"]
+	}
+	return s.OpenSpec
+}
+
+// askOpenSpec offers the found openspec/ folder, another path, or none.
+func askOpenSpec(t *tui, tx map[string]string, root, current string) (string, error) {
+	var opts []choice
+	if found := openspec.Detect(root); found != "" {
+		opts = append(opts, choice{Label: found, Hint: tx["os.yesHint"], Value: found})
+	}
+	opts = append(opts,
+		choice{Label: tx["os.other"], Hint: tx["os.otherHint"], Value: "\x00other"},
+		choice{Label: tx["os.off"], Value: ""})
+	def := len(opts) - 1
+	for i, o := range opts {
+		if o.Value == current {
+			def = i
+		}
+	}
+	i, err := t.menu("OpenSpec", opts, def)
+	if err != nil || opts[i].Value != "\x00other" {
+		return opts[max(i, 0)].Value, err
+	}
+	for {
+		d, err := t.input(tx["os.path"])
+		if err != nil || strings.TrimSpace(d) == "" {
+			return current, err
+		}
+		d = filepath.ToSlash(filepath.Clean(strings.TrimSpace(d)))
+		if err := checkOpenSpec(root, d); err != nil {
+			fmt.Fprintln(t.out, t.s.yellow("  "+err.Error()))
+			continue
+		}
+		return d, nil
+	}
+}
+
+// checkOpenSpec makes sure dir (relative to root) is an OpenSpec folder.
+func checkOpenSpec(root, dir string) error {
+	if dir == "" {
+		return nil
+	}
+	full := dir
+	if !filepath.IsAbs(dir) {
+		full = filepath.Join(root, dir)
+	}
+	if !openspec.IsDir(full) {
+		return fmt.Errorf("%s is not an OpenSpec folder (no changes/ or specs/ inside)", dir)
+	}
+	return nil
 }
 
 func pad(s string, n int) string {
@@ -194,4 +268,5 @@ func printSettings(out io.Writer, s style, cur scaffold.Settings, mixed bool) {
 		m += " (" + tx["s.mixed"] + ")"
 	}
 	fmt.Fprintf(out, "%s%s\n", pad(tx["s.model"], 14), m)
+	fmt.Fprintf(out, "%s%s\n", pad("OpenSpec", 14), openSpecText(cur, tx))
 }
