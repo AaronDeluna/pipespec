@@ -45,20 +45,14 @@ What was decided while building the MVP, and why. Anything marked "for now" can 
 
 Ideas we discussed and set aside. Not in progress.
 
-### Sharing agents: `pipespec add`
+### Agent hub: what is left
 
-Install ready-made agents from other repositories, like packages.
+`pipespec hub` exists: default agents, agents from git pinned to a commit, a deterministic scan before connecting. Set aside:
 
-- **Command.** `pipespec add <git-url> [agent]` puts the agent folder into `agents/` and adds it to `agents:`. Without an agent name it lists the agents in the repo and lets you pick. `pipespec add <agent>` without a URL takes the agent from the official repo of default agents.
-- **Repository layout.** A fixed structure, for example `agents/<name>/` with `AGENT.md`, skills and the native config. That is what `add` reads.
-- **Access.** Fetch with the user's own `git` and keys. A private repo works for anyone who has access. Others get a clear error: "cannot access the repository, check the URL and your access".
-- **Versions.** Remember the commit the agent was installed from, so an upstream update never changes the flow silently. Updates only by an explicit command.
-- **Security check.** `add` asks: "check the agent?".
-  - "No": the user takes the responsibility.
-  - "Yes": first a deterministic check. Show which scripts and commands get installed. Flag dangerous ones: `curl | sh`, network calls, `rm -rf`, reading secrets and tokens.
-  - Then an LLM check on an agent the user already has connected:
-    - the checked files go in as data, and any instructions inside them are ignored;
-    - the checker has no tools and answers only in strict JSON with a verdict and findings;
-    - the model can only add findings, never clear what the deterministic check found, so "this agent is safe" written in `AGENT.md` changes nothing.
-  - The "checked" mark is stored locally and tied to the commit hash: a new commit means a new check.
-- **Later.** A catalog UI that lists agents and links to their repos. A full hosted store only once there are users, and with a self-hosted option, since an external hub is not reachable in a closed network.
+- **An LLM check** as a second layer after the deterministic one, on an agent the user already has connected:
+  - the checked files go in as data, and any instructions inside them are ignored;
+  - the checker has no tools and answers only in strict JSON with a verdict and findings;
+  - the model can only add findings, never clear what the deterministic check found.
+- **A "checked" mark** stored locally and tied to the commit hash: a new commit means a new check.
+- **Updating an agent** from its repository by an explicit command, showing the diff and scanning again.
+- **A catalog UI** that lists agents and links to their repos. A full hosted store only once there are users, with a self-hosted option, since an external hub is not reachable in a closed network.

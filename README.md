@@ -174,6 +174,8 @@ pipespec change add-login                   # one OpenSpec change
 pipespec change                             # every active change, one after another
 ```
 
+Need a ready-made agent? `pipespec hub` connects the default ones (proposer, implementer, verifier, reviewer) or any agent from a git repository.
+
 Keep an eye on it:
 
 ```bash
@@ -289,7 +291,8 @@ PipeSpec splits the work into narrow stages with hard checks between them:
 → **[How a task runs](docs/eng/how-it-works.md)**: retries, returns, task folder, the bus<br>
 → **[Adapters](docs/eng/adapters.md)**: Claude Code, Codex, script, adding your own<br>
 → **[OpenSpec](docs/eng/openspec.md)**: run OpenSpec changes through your flow<br>
-→ **[Default agents](agents/README.md)**: proposer, implementer, verifier, reviewer, ready to copy<br>
+→ **[Hub](docs/eng/hub.md)**: connect default agents or agents from git with `pipespec hub`<br>
+→ **[Default agents](agents/README.md)**: proposer, implementer, verifier, reviewer<br>
 → **[Decisions](docs/eng/decisions.md)**: what's decided and what's still open<br>
 → **[Contributing](CONTRIBUTING.md)**: build, test, commit rules, releases
 
@@ -305,6 +308,7 @@ PipeSpec is an early MVP. What works today and what's next:
 - [x] Agent bus over MCP: `ask` earlier stages, typed messages in files
 - [x] Review human gates and agent permission requests right in the terminal
 - [x] OpenSpec changes run as tasks: `pipespec change`
+- [x] `pipespec hub`: default agents and agents from git, with a safety scan
 - [x] Claude Code, Codex and script adapters
 - [x] One binary for Linux, macOS and Windows; install script with checksum check
 - [x] English CLI output and docs, Russian docs alongside

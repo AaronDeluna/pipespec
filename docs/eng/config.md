@@ -52,6 +52,7 @@ Every agent is a folder `pipespec/agents/<name>/` plus an entry here. They must 
 |---|---|
 | `description` | What the agent does, in a line |
 | `runtime` | Its own runtime instead of the default one |
+| `source` | Where the agent came from: `default` or `<repository>@<commit>`. Written by [`pipespec hub`](hub.md); your own agents have none |
 
 Model, permissions and MCP servers are not set here. They live in the native config of the CLI inside the agent folder (for example, `settings.json` for Claude Code).
 

@@ -1,6 +1,6 @@
 # Default agents
 
-Ready-made agents from the PipeSpec authors. Each folder is a complete agent: copy it into `pipespec/agents/` of your project, add it to `agents:` in `pipespec.yaml`, and it works with any agent CLI.
+Ready-made agents from the PipeSpec authors. They ship inside the `pipespec` binary and work with any agent CLI. Connect them with `pipespec hub`.
 
 | Agent | What it does | Gate it is built for |
 |---|---|---|
@@ -11,19 +11,17 @@ Ready-made agents from the PipeSpec authors. Each folder is a complete agent: co
 
 The instructions are in English for every agent and every model. They follow one layout: role, place in the pipeline, input, steps, rules, the exact `handoff.md` format, and when the work is done.
 
-## Install
-
-Until `pipespec add` exists, copy the folders:
+## Connect
 
 ```bash
-git clone --depth 1 https://github.com/AaronDeluna/pipespec /tmp/pipespec-agents
-cp -R /tmp/pipespec-agents/agents/{proposer,implementer,verifier,reviewer} pipespec/agents/
+pipespec hub                    # a menu: ✓ marks connected agents
+pipespec hub add verifier       # the same without the menu
 ```
 
-Then add them to `agents:` (see the flows below) and give them a model: `pipespec settings --model <model>` writes the native config of every agent on the default CLI.
+The hub copies the agent into `pipespec/agents/`, adds it to `agents:` and writes the native config of your agent CLI with the project's model. Then put the agents into `flows` (see the flows below). More: [docs/eng/hub.md](../docs/eng/hub.md).
 
 > [!NOTE]
-> The example flow of `pipespec init` also has a `reviewer`. Copying this one replaces it. Keep your own `checklist.md` if you edited it.
+> The example flow of `pipespec init` also has a `reviewer`. The hub offers to replace it; your folder is deleted then, so save your `checklist.md` if you edited it.
 
 ## Flow: run OpenSpec changes
 
@@ -101,6 +99,9 @@ flows:
 - No `openspec` CLI? Check that the change exists instead: `test -f "openspec/changes/$n/proposal.md"`.
 
 ## Writing your own agent
+
+Share it the same way: put it into `agents/<name>/` of a git repository, and others connect it with `pipespec hub add <repository> <name>`.
+
 
 Use the same layout, so that any model, strong or weak, knows where it is and what "done" means:
 
