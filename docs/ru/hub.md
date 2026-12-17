@@ -45,3 +45,15 @@ pipespec hub remove verifier
 - Если есть находки, в меню по умолчанию «нет», а `pipespec hub add` требует `--yes`.
 
 Проверка — это список того, что стоит прочитать, а не гарантия. Гейты и скрипты агента выполняются на твоей машине.
+
+## Свой агент
+
+`pipespec agent new` (или «+ Create a new agent…» в меню хаба) спрашивает имя, строку описания, с чего начать инструкции (пустая схема или копия дефолтного агента), кто запускает агента (любой CLI или `api` для OpenAI-совместимого эндпоинта), модель и ставить ли его в конец пайплайна. Флаги отвечают заранее:
+
+```bash
+pipespec agent new test-writer --description "Writes unit tests" --runtime codex --model gpt-6-luna
+pipespec agent new checker --runtime api --api-url https://llm.corp/v1 --api-key-env CORP_KEY \
+    --model corp-pro --api-tools read --flow
+```
+
+Пустая схема — та же, что у дефолтных агентов: роль, где ты, вход, шаги, правила, формат handoff, критерий «готово». Заполни места в `<угловых скобках>`.

@@ -21,11 +21,15 @@ flows:
 
 ## runtime
 
-Какой CLI запускает агентов, если у агента не указан свой. Варианты: `claude`, `codex`, `script`. Подробнее — в [adapters.md](adapters.md).
+Какой CLI запускает агентов, если у агента не указан свой. Варианты: `claude`, `codex`, `qwen`, `gigacode`, `api`, `script`. Подробнее — в [adapters.md](adapters.md).
 
 ## lang
 
 Язык текстов агентов, которые генерирует PipeSpec: `en` (по умолчанию) или `ru`. Задаётся в `init`, меняется через `pipespec settings`.
+
+## api
+
+Только для рантайма `api`: OpenAI-совместимый эндпоинт для агентов и судьи. `base_url`, `api_key_env` (переменная с ключом, не сам ключ) и `model`. Подробнее — в [adapters.md](adapters.md#api).
 
 ## openspec
 

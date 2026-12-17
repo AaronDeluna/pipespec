@@ -8,6 +8,7 @@ An adapter knows how to start one CLI in headless mode: how to pass the prompt, 
 | `codex` | OpenAI Codex CLI | works, config isolation is partial |
 | `qwen` | Qwen Code | works, checked with a fake binary |
 | `gigacode` | GigaCode (a Qwen Code fork) | same adapter as `qwen` |
+| `api` | none: an OpenAI-compatible API, the loop runs in PipeSpec | works, checked with a fake server |
 | `script` | an executable in the agent folder | works |
 
 The binary is looked up in `PIPESPEC_<RUNTIME>_BIN` (for example `PIPESPEC_GIGACODE_BIN`), then in `PATH`, then in `~/.local/bin`.
@@ -74,6 +75,44 @@ Runs `<bin> --output-format stream-json --approval-mode yolo <prompt>`.
 **Isolation limit.** These CLIs have no flag for the config folder, so the rest (auth, providers, hooks) comes from `~/.qwen/settings.json` or `~/.gigacode/settings.json`. `init` and `settings` read model names from there, never keys.
 
 **When the API keeps failing** (no credits, rate limit), Qwen Code retries without end. Give the step a `timeout:`, otherwise it waits forever.
+
+## api
+
+The agent talks straight to an **OpenAI-compatible API** (`POST <base_url>/chat/completions`), with no agent CLI at all. PipeSpec runs the agent loop itself: it sends the prompt, executes the tools the model calls and sends the results back, until the model answers without a tool call. Good for corporate models behind an internal API, where installing Node and agent CLIs is not an option.
+
+Where the endpoint is, in `pipespec.yaml` (written by `init --runtime api`):
+
+```yaml
+api:
+  base_url: https://llm.corp/v1
+  api_key_env: CORP_LLM_KEY   # the variable with the key; the key itself is never stored
+  model: corp-pro             # for the judge and agents without a model
+```
+
+Each agent has `agents/<name>/api.json`:
+
+```json
+{
+  "model": "corp-pro",
+  "tools": ["read", "write"],
+  "max_turns": 40
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `model` | the model; empty: `api.model` |
+| `tools` | what the agent may do: `read` (read_file, list_files, search), `write` (write_file, edit_file), `shell` (run_command in the project root). Empty: text only |
+| `base_url`, `api_key_env` | another endpoint for this agent; empty: the `api` block |
+| `max_turns` | how many model calls before giving up, default 40 |
+| `temperature` | optional |
+
+- File tools work only inside the project: a path outside it, symlinks included, is refused.
+- `shell` runs any command, like the CLIs in yolo mode. Give it only to agents that must build and test.
+- The final answer is saved as `handoff.md` if the agent did not write it. So even an API without tool calling (`"tools": []`) works as a step or as a judge.
+- Without `api.json` an agent can only read. The judge uses the `api` block.
+- 429 and 5xx are retried three times. No bus: an api agent cannot `ask` earlier stages.
+- Env fallbacks: `PIPESPEC_API_BASE_URL`, `PIPESPEC_API_MODEL`, `PIPESPEC_API_KEY`.
 
 ## script
 

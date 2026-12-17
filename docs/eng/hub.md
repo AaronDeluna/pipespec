@@ -45,3 +45,15 @@ A repository keeps each agent in `agents/<name>/` with an `AGENT.md` (or `<name>
 - With findings, the menu defaults to "no"; `pipespec hub add` needs `--yes`.
 
 The scan is a list of things to read, not a guarantee. An agent's gates and scripts run on your machine.
+
+## Your own agent
+
+`pipespec agent new` (or "+ Create a new agent…" in the hub menu) asks for the name, a line of description, where to start the instructions (the empty layout or a copy of a default agent), who runs the agent (any CLI, or `api` for an OpenAI-compatible endpoint), the model, and whether to put it at the end of the pipeline. Flags answer the questions up front:
+
+```bash
+pipespec agent new test-writer --description "Writes unit tests" --runtime codex --model gpt-6-luna
+pipespec agent new checker --runtime api --api-url https://llm.corp/v1 --api-key-env CORP_KEY \
+    --model corp-pro --api-tools read --flow
+```
+
+The empty layout is the one the default agents use: role, where you are, input, steps, rules, the handoff format, done when. Fill in the parts in `<angle brackets>`.

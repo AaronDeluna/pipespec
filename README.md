@@ -174,7 +174,7 @@ pipespec change add-login                   # one OpenSpec change
 pipespec change                             # every active change, one after another
 ```
 
-Need a ready-made agent? `pipespec hub` connects the default ones (proposer, implementer, verifier, reviewer) or any agent from a git repository.
+Need a ready-made agent? `pipespec hub` connects the default ones (proposer, implementer, verifier, reviewer) or any agent from a git repository. Your own: `pipespec agent new` asks for the role, the CLI or an API endpoint, and the model.
 
 Keep an eye on it:
 
@@ -259,6 +259,7 @@ Each agent is a folder: `pipespec/agents/<name>/` with `AGENT.md` (the role) and
 | `codex` | [Codex CLI](https://github.com/openai/codex) | ✅ |
 | `qwen` | [Qwen Code](https://github.com/QwenLM/qwen-code) | ✅ |
 | `gigacode` | GigaCode (a Qwen Code fork) | ✅ |
+| `api` | no CLI: any OpenAI-compatible API, PipeSpec runs the tools | ✅ |
 | `script` | any executable, no LLM | ✅ |
 
 Adding a CLI means writing one adapter. See [adapters](docs/eng/adapters.md).
@@ -309,6 +310,7 @@ PipeSpec is an early MVP. What works today and what's next:
 - [x] Review human gates and agent permission requests right in the terminal
 - [x] OpenSpec changes run as tasks: `pipespec change`
 - [x] `pipespec hub`: default agents and agents from git, with a safety scan
+- [x] `pipespec agent new`: create an agent on any CLI or straight on an OpenAI-compatible API
 - [x] Claude Code, Codex and script adapters
 - [x] One binary for Linux, macOS and Windows; install script with checksum check
 - [x] English CLI output and docs, Russian docs alongside

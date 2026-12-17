@@ -21,11 +21,15 @@ flows:
 
 ## runtime
 
-Which CLI runs the agents that don't set their own. Options: `claude`, `codex`, `script`. See [adapters.md](adapters.md).
+Which CLI runs the agents that don't set their own. Options: `claude`, `codex`, `qwen`, `gigacode`, `api`, `script`. See [adapters.md](adapters.md).
 
 ## lang
 
 The language of agent texts that PipeSpec generates: `en` (default) or `ru`. Set by `init`, changed by `pipespec settings`.
+
+## api
+
+Only for the `api` runtime: the OpenAI-compatible endpoint that agents and the judge use. `base_url`, `api_key_env` (the variable with the key, never the key itself) and `model`. See [adapters.md](adapters.md#api).
 
 ## openspec
 
