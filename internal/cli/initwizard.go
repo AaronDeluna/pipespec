@@ -265,7 +265,12 @@ func modelChoices(runtime string) []choice {
 }
 
 // printInitDone prints what was created and what to do next.
-func printInitDone(out io.Writer, s style, o scaffold.Options, created []string) {
+func printInitDone(out io.Writer, s style, o scaffold.Options, created []string, commands string) {
+	defer func() {
+		if commands != "" {
+			fmt.Fprintf(out, "\n%s\n", s.dim(commands))
+		}
+	}()
 	tx := initText[o.Lang]
 	if tx == nil {
 		tx = initText["en"]

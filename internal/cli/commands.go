@@ -19,6 +19,7 @@ import (
 	"github.com/AaronDeluna/pipespec/internal/permit"
 	"github.com/AaronDeluna/pipespec/internal/runner"
 	"github.com/AaronDeluna/pipespec/internal/scaffold"
+	"github.com/AaronDeluna/pipespec/internal/slash"
 	"github.com/AaronDeluna/pipespec/internal/task"
 	"github.com/AaronDeluna/pipespec/internal/trace"
 )
@@ -26,7 +27,7 @@ import (
 func newInitCmd(opts *options) *cobra.Command {
 	var o scaffold.Options
 	var noInput bool
-	var openspecDir, apiTools string
+	var openspecDir, apiTools, commandsFor string
 	cmd := &cobra.Command{
 		Use:   "init",
 		Short: "Create pipespec/: pick a language, agent CLI, model and setup",
@@ -84,7 +85,19 @@ func newInitCmd(opts *options) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			printInitDone(out, style{on: color}, o, created)
+			hint := ""
+			root, _ = filepath.Abs(opts.dir)
+			if tools := initTools(root, o.Runtime, commandsFor); len(tools) > 0 {
+				res, err := slash.Install(root, tools)
+				if err != nil {
+					return err
+				}
+				for _, f := range append(res.Written, res.Kept...) {
+					created = append(created, filepath.ToSlash(f))
+				}
+				hint = typedHint(tools)
+			}
+			printInitDone(out, style{on: color}, o, created, hint)
 			return nil
 		},
 	}
@@ -96,6 +109,7 @@ func newInitCmd(opts *options) *cobra.Command {
 	cmd.Flags().StringVar(&o.API.KeyEnv, "api-key-env", "", "runtime api: environment variable with the key (default PIPESPEC_API_KEY)")
 	cmd.Flags().StringVar(&apiTools, "api-tools", "read,write", "runtime api: what agents may do: read, write, shell")
 	cmd.Flags().StringVar(&openspecDir, "openspec", "", "OpenSpec folder to connect, relative to the project (none: do not connect)")
+	cmd.Flags().StringVar(&commandsFor, "commands", "", "tools to get /pipe: slash commands: "+toolList()+" (default: the agent CLI and the tool folders found; none: skip)")
 	cmd.Flags().BoolVar(&noInput, "no-input", false, "do not ask, use flags and defaults")
 	return cmd
 }

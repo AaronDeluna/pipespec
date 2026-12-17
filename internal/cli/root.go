@@ -49,6 +49,9 @@ func NewRoot() *cobra.Command {
 		Version:       Version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
+		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			return insideStep(cmd)
+		},
 	}
 	root.PersistentFlags().StringVarP(&opts.dir, "dir", "C", ".", "project folder (default: current)")
 
@@ -57,6 +60,7 @@ func NewRoot() *cobra.Command {
 		newSettingsCmd(opts),
 		newHubCmd(opts),
 		newAgentCmd(opts),
+		newCommandsCmd(opts),
 		newFlowCmd(opts),
 		newRunCmd(opts),
 		newChangeCmd(opts),
