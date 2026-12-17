@@ -55,6 +55,7 @@ func NewRoot() *cobra.Command {
 	root.AddCommand(
 		newInitCmd(opts),
 		newSettingsCmd(opts),
+		newHubCmd(opts),
 		newFlowCmd(opts),
 		newRunCmd(opts),
 		newChangeCmd(opts),

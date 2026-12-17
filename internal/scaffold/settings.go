@@ -92,6 +92,12 @@ func ReadModel(agentDir, runtime string) string {
 	return ""
 }
 
+// WriteAgentConfig creates or updates the native config of one agent with
+// the given model. It returns what it did ("created", "model" or "").
+func WriteAgentConfig(agentDir, runtime, lang, model string) (string, error) {
+	return writeModel(agentDir, runtime, lang, model)
+}
+
 // writeModel sets the model in an agent's native config, creating the config
 // from the template when the agent has none for this runtime yet.
 func writeModel(agentDir, runtime, lang, model string) (string, error) {

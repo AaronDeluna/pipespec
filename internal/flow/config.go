@@ -28,6 +28,7 @@ type Config struct {
 type AgentDef struct {
 	Description string `yaml:"description"`
 	Runtime     string `yaml:"runtime"`
+	Source      string `yaml:"source"` // where the agent came from: "default" or "<git-url>@<commit>"; "" for your own
 }
 
 // Flows holds exactly one of Pipeline or Orchestrated. Both present or both
