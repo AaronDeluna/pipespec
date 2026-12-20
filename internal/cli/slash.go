@@ -94,11 +94,13 @@ func installCommands(out io.Writer, root string, tools []string) error {
 	for _, f := range res.Kept {
 		fmt.Fprintln(out, "  ! "+filepath.ToSlash(f)+": your own file, not touched")
 	}
-	fmt.Fprintln(out, typedHint(tools))
+	fmt.Fprintln(out, typedHint(tools, projectLang(root)))
 	return nil
 }
 
-func typedHint(tools []string) string {
+// typedHint says how to call the commands in the chat, in the language of
+// the project's texts.
+func typedHint(tools []string, lang string) string {
 	var order []string
 	names := map[string][]string{}
 	for _, id := range tools {
@@ -111,9 +113,25 @@ func typedHint(tools []string) string {
 	}
 	var parts []string
 	for _, typed := range order {
-		parts = append(parts, typed+" TASK-1 <what to do> ("+strings.Join(names[typed], ", ")+")")
+		what := "<what to do>"
+		if lang == "ru" {
+			what = "<что сделать>"
+		}
+		parts = append(parts, typed+" TASK-1 "+what+" ("+strings.Join(names[typed], ", ")+")")
+	}
+	if lang == "ru" {
+		return "В чате: " + strings.Join(parts, "; ") + ". Если инструмент открыт, перезапусти его."
 	}
 	return "In the chat: " + strings.Join(parts, "; ") + ". Restart the tool if it is open."
+}
+
+// projectLang is the lang of the project's pipespec.yaml, "en" if unknown.
+func projectLang(root string) string {
+	p, err := flow.Load(root)
+	if err != nil || p.Config.Lang == "" {
+		return "en"
+	}
+	return p.Config.Lang
 }
 
 // initTools picks the tools init installs commands for: the agent CLI chosen

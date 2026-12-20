@@ -95,7 +95,7 @@ func newInitCmd(opts *options) *cobra.Command {
 				for _, f := range append(res.Written, res.Kept...) {
 					created = append(created, filepath.ToSlash(f))
 				}
-				hint = typedHint(tools)
+				hint = typedHint(tools, o.Lang)
 			}
 			printInitDone(out, style{on: color}, o, created, hint)
 			return nil
