@@ -3,6 +3,7 @@ package runner
 import (
 	"fmt"
 	"io"
+	"path/filepath"
 	"strings"
 	"unicode/utf8"
 
@@ -94,8 +95,8 @@ func printActivity(w io.Writer, indent string, a adapter.Activity, l look) {
 
 	case adapter.Fail:
 		put("  ", l.paint("31", "✗ "+clipLine(firstLine(strings.TrimSpace(a.Text)), width-4)))
-		for _, s := range failLines(a.Output, maxFailLines) {
-			put("    ", l.paint("2", clipLine(s, width-4)))
+		for _, s := range wrapCause(failLines(a.Output, maxFailLines), width-4) {
+			put("    ", l.paint("2", s))
 		}
 
 	default:
@@ -183,7 +184,7 @@ func failLines(s string, n int) []string {
 		l = strings.TrimRight(l, " \t\r")
 		t := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), "[ERROR]"))
 		low := strings.ToLower(t)
-		if t == "" || containsAny(low, buildNoise...) {
+		if t == "" || strings.HasPrefix(low, "[help") || containsAny(low, buildNoise...) {
 			continue
 		}
 		all = append(all, l)
@@ -207,9 +208,9 @@ func failLines(s string, n int) []string {
 // buildNoise are lines build tools print after every failure: they never
 // say what failed.
 var buildNoise = []string{
-	"re-run maven", "for more information about the errors", "[help 1]", "full debug logging",
+	"re-run maven", "for more information about the errors", "full debug logging",
 	"to see the full stack trace", "after correcting the problems", "build failure",
-	"-> [help", "total time:", "finished at:",
+	"total time:", "finished at:",
 }
 
 func containsAny(s string, subs ...string) bool {
@@ -230,3 +231,38 @@ func clipLine(s string, n int) string {
 }
 
 func runeLen(s string) int { return utf8.RuneCountInString(s) }
+
+// showCause prints the lines of a failed gate's output that explain it.
+func (r *Runner) showCause(output, logPath string) {
+	if r.Out == nil {
+		return
+	}
+	l := r.look()
+	width := l.width
+	if width <= 0 {
+		width = defaultWidth
+	}
+	for _, s := range wrapCause(failLines(output, maxFailLines), width-4) {
+		fmt.Fprintf(r.out(), "    %s\n", l.paint("2", s))
+	}
+	if logPath != "" {
+		if rel, err := filepath.Rel(r.Project.Root, logPath); err == nil {
+			logPath = rel
+		}
+		fmt.Fprintf(r.out(), "    %s\n", l.paint("2", fmt.Sprintf(r.tr("log: %s"), logPath)))
+	}
+}
+
+// wrapCause wraps each error line to the width, at most 3 lines each: the
+// reason is often at the end of a long line.
+func wrapCause(lines []string, width int) []string {
+	var out []string
+	for _, line := range lines {
+		w := wrapText(line, width)
+		if len(w) > 3 {
+			w = append(w[:2], "… "+string([]rune(line)[max(0, runeLen(line)-width+2):]))
+		}
+		out = append(out, w...)
+	}
+	return out
+}

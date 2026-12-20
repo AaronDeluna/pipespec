@@ -72,6 +72,10 @@ func newChangeCmd(opts *options) *cobra.Command {
 				return err
 			}
 			defer s.close()
+			s.r.Again = "pipespec change %s"
+			if len(args) == 0 {
+				s.r.Again = "pipespec change"
+			}
 			if len(args) == 0 && !yes && s.interactive {
 				question := i18n.T(lang, "Run this change?")
 				if len(names) > 1 {

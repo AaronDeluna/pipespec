@@ -58,6 +58,10 @@ type Runner struct {
 	// works. Off: plain lines only, for logs and CI.
 	Live bool
 
+	// Again is the command that continues a task after a human fixed it,
+	// "%s" being the task id. Empty: pipespec run <id>.
+	Again string
+
 	// Width is the terminal width now, to wrap agent messages; nil or 0:
 	// a default width.
 	Width func() int
@@ -89,6 +93,16 @@ func (r *Runner) HoldStatus() func() { return r.out().hold() }
 
 // lang is the language of the project, for what the runner prints.
 func (r *Runner) lang() string { return r.Project.Config.Lang }
+
+func (r *Runner) again(id string) string {
+	if strings.Contains(r.Again, "%s") {
+		return fmt.Sprintf(r.Again, id)
+	}
+	if r.Again != "" {
+		return r.Again
+	}
+	return "pipespec run " + id
+}
 
 // look is how agent activity is printed now.
 func (r *Runner) look() look {
@@ -165,7 +179,7 @@ func (r *Runner) Run(ctx context.Context, id, description string) (task.State, e
 			r.printf("⏸ step %d (%s) waits for approval: pipespec approve %s\n", t.Status.Step, t.Status.Agent, t.ID)
 			return task.WaitingApproval, nil
 		case task.Escalated:
-			r.printf("✗ escalated: %s\n  fix it and run again: pipespec run %s\n", t.Status.Reason, t.ID)
+			r.printf("✗ escalated: %s\n  fix it and run again: %s\n", t.Status.Reason, r.again(t.ID))
 			return task.Escalated, nil
 		}
 		if err := r.runStep(ctx, t, steps); err != nil {
@@ -375,7 +389,11 @@ func (r *Runner) checkGate(ctx context.Context, t *task.Task, steps []flow.Step,
 		passed.Detail = out.Summary
 		return r.advance(t, steps, idx, passed)
 	}
-	return r.failWith(t, steps, idx, trace.Event{Event: trace.GateFailed, Detail: out.Summary}, out.Summary, out.Details)
+	logPath := ""
+	if g.Kind == flow.GateShell {
+		logPath = filepath.Join(stageDir, gateLog)
+	}
+	return r.failShowing(t, steps, idx, trace.Event{Event: trace.GateFailed, Detail: out.Summary}, out.Summary, out.Details, out.Output, logPath)
 }
 
 func (r *Runner) judge(ctx context.Context, t *task.Task, step flow.Step, stageDir string) (gate.Outcome, error) {
@@ -448,8 +466,15 @@ func (r *Runner) advance(t *task.Task, steps []flow.Step, idx int, ev trace.Even
 
 // failWith records the failure event and decides what happens next.
 func (r *Runner) failWith(t *task.Task, steps []flow.Step, idx int, ev trace.Event, summary, details string) error {
+	return r.failShowing(t, steps, idx, ev, summary, details, "", "")
+}
+
+// failShowing is failWith that also shows the person why: the lines of
+// output that name the error and the log with the rest.
+func (r *Runner) failShowing(t *task.Task, steps []flow.Step, idx int, ev trace.Event, summary, details, output, logPath string) error {
 	ev.Step, ev.Agent, ev.Attempt = idx+1, steps[idx].Agent, t.Status.Attempt
 	r.printf("  ✗ %s\n", summary)
+	r.showCause(output, logPath)
 	if err := t.Apply(ev, nil); err != nil {
 		return err
 	}

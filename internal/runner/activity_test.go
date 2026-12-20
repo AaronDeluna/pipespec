@@ -58,3 +58,19 @@ func TestFailSkipsMavenBoilerplate(t *testing.T) {
 		t.Fatalf("only boilerplate: show nothing under the failure, got:\n%s", got)
 	}
 }
+
+func TestFailKeepsTheMavenCause(t *testing.T) {
+	out := "[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.14.1:compile (default-compile) on project fastwork: Fatal error compiling: error: release version 21 not supported -> [Help 1]\n[ERROR] \n[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.\n[ERROR] [Help 1] http://cwiki.apache.org/x\n"
+	got := failLines(out, 4)
+	if len(got) != 1 || !strings.Contains(got[0], "release version 21 not supported") {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestLongCauseIsWrapped(t *testing.T) {
+	line := "[ERROR] " + strings.Repeat("x ", 60) + "release version 21 not supported"
+	got := strings.Join(wrapCause([]string{line}, 50), "\n")
+	if !strings.Contains(got, "release version 21 not supported") {
+		t.Fatalf("the end of a long line must stay visible:\n%s", got)
+	}
+}

@@ -25,6 +25,7 @@ type Outcome struct {
 	Passed  bool
 	Summary string // one line for the trace and the console
 	Details string // what the agent should read before the next attempt
+	Output  string // the end of what a shell gate printed, to show why it failed
 }
 
 // tailLines is how much of the gate output goes back to the agent on failure.
@@ -58,6 +59,7 @@ func Shell(ctx context.Context, command, workDir string, env []string, logPath s
 		return Outcome{Passed: true, Summary: "`" + command + "`: exit 0"}, nil
 	case errors.As(runErr, &exitErr):
 		return Outcome{
+			Output:  tail(out.String(), tailLines),
 			Summary: fmt.Sprintf("`%s`: exit %d", command, exitErr.ExitCode()),
 			Details: fmt.Sprintf("Gate `%s` exited with code %d. End of output:\n\n```\n%s\n```\n",
 				command, exitErr.ExitCode(), tail(out.String(), tailLines)),
