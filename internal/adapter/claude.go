@@ -26,7 +26,17 @@ type Claude struct{}
 func (Claude) Run(ctx context.Context, req Request) (Result, error) {
 	args := []string{"-p", "--output-format", "stream-json", "--verbose", "--strict-mcp-config"}
 	if req.Agent.Dir != "" {
-		if p := fileIfExists(req.Agent.InstructionsPath()); p != "" {
+		skills, err := req.Agent.Skills()
+		if err != nil {
+			return Result{}, err
+		}
+		if len(skills) > 0 { // AGENT.md and the index of the skills
+			text, err := req.Agent.Instructions()
+			if err != nil {
+				return Result{}, err
+			}
+			args = append(args, "--append-system-prompt", text)
+		} else if p := fileIfExists(req.Agent.InstructionsPath()); p != "" {
 			args = append(args, "--append-system-prompt-file", p)
 		}
 		if p := fileIfExists(filepath.Join(req.Agent.Dir, "settings.json")); p != "" {

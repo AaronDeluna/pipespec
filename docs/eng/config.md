@@ -60,6 +60,12 @@ Every agent is a folder `pipespec/agents/<name>/` plus an entry here. They must 
 
 Model, permissions and MCP servers are not set here. They live in the native config of the CLI inside the agent folder (for example, `settings.json` for Claude Code).
 
+### Skills
+
+Put skills in `agents/<name>/skills/<skill>/SKILL.md`, in the usual format: front matter with `name` and `description`, then the instructions. Skills from [superpowers](https://github.com/obra/superpowers) or Anthropic's collection work as they are.
+
+PipeSpec adds an index to the agent's instructions: each skill's name, its description and the path to its SKILL.md. The agent reads a skill when its description fits the work, so the same skills work on every runtime: Claude Code, Codex, Qwen Code, GigaCode and `api`. The agent sees only its own skills. `flow validate` fails on a SKILL.md without a description.
+
 ## flows
 
 `flows` holds exactly one block: `pipeline` or `orchestrated`.

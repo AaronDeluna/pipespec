@@ -92,6 +92,9 @@ func (v *validator) agents() {
 		if _, err := os.Stat(filepath.Join(v.p.Dir, AgentsDir, name, agent.InstructionsFile)); err != nil {
 			v.warnf("agents: agent %s has no %s, it will get only the task and the handoff", name, agent.InstructionsFile)
 		}
+		if _, err := v.p.Agent(name).Skills(); err != nil {
+			v.errorf("agents: %v", err)
+		}
 		rt := v.cfg.RuntimeOf(name)
 		switch {
 		case rt == "":

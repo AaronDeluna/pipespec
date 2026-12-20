@@ -60,6 +60,12 @@ pipespec settings --model gpt-6-luna    # то же без меню
 
 Модель, разрешения и MCP-серверы здесь не задаются: они лежат в нативном конфиге CLI в папке агента (например, `settings.json` у Claude Code).
 
+### Скиллы
+
+Скиллы кладутся в `agents/<имя>/skills/<скилл>/SKILL.md` в обычном формате: front matter с `name` и `description`, дальше инструкции. Скиллы из [superpowers](https://github.com/obra/superpowers) или коллекции Anthropic подходят как есть.
+
+PipeSpec дописывает к инструкциям агента оглавление: имя каждого скилла, его описание и путь к SKILL.md. Агент читает скилл, когда описание подходит к работе, поэтому одни и те же скиллы работают в любом рантайме: Claude Code, Codex, Qwen Code, GigaCode и `api`. Агент видит только свои скиллы. `flow validate` падает на SKILL.md без описания.
+
 ## flows
 
 Под `flows` ровно один блок: `pipeline` или `orchestrated`.
