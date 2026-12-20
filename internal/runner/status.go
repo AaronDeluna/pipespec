@@ -28,6 +28,7 @@ type status struct {
 	later  []byte    // printed while held: shown after the question
 	last   time.Time // when something was last printed
 	quiet  string    // format of the note "nothing happened for %s"
+	agent  bool      // an agent works, not a gate: only then the quiet note helps
 	stop   chan struct{}
 	done   chan struct{}
 }
@@ -77,7 +78,7 @@ func (s *status) draw() {
 	el := "· " + formatElapsed(time.Since(s.start))
 	// An agent that thinks or writes a long file sends nothing for minutes:
 	// say so, so that it does not look stuck.
-	if q := time.Since(s.last); s.quiet != "" && q >= quietAfter && !s.last.IsZero() {
+	if q := time.Since(s.last); s.agent && s.quiet != "" && q >= quietAfter && !s.last.IsZero() {
 		el += " · " + fmt.Sprintf(s.quiet, formatElapsed(q))
 	}
 	fmt.Fprintf(s.w, "\r\x1b[2K%s %s %s", s.paint("36", spinFrames[s.frame%len(spinFrames)]), s.label, s.paint("2", el))
@@ -87,7 +88,7 @@ func (s *status) draw() {
 func (s *status) begin(label string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.label, s.start, s.frame, s.active = label, time.Now(), 0, true
+	s.label, s.start, s.frame, s.active, s.agent = label, time.Now(), 0, true, false
 	s.last = s.start
 	if !s.live || s.w == nil {
 		return
@@ -114,6 +115,15 @@ func (s *status) begin(label string) {
 			}
 		}
 	}(s.stop, s.done)
+}
+
+// beginAgent is begin for an agent: when it goes quiet for long, the
+// spinner says so, as it may think or write a long file.
+func (s *status) beginAgent(label string) {
+	s.begin(label)
+	s.mu.Lock()
+	s.agent = true
+	s.mu.Unlock()
 }
 
 // end stops the spinner. With text it prints "✓ text" or "✗ text" with the

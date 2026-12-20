@@ -81,7 +81,7 @@ func TestStatusSaysWhenQuiet(t *testing.T) {
 	var b bytes.Buffer
 	s := newStatus(&b, false)
 	s.quiet = "quiet %s"
-	s.label, s.start, s.active = "dev is working", time.Now().Add(-3*time.Minute), true
+	s.label, s.start, s.active, s.agent = "dev is working", time.Now().Add(-3*time.Minute), true, true
 	s.last = time.Now().Add(-2 * time.Minute)
 	s.draw()
 	if !strings.Contains(b.String(), "· 3m00s · quiet 2m00s") {
@@ -92,5 +92,19 @@ func TestStatusSaysWhenQuiet(t *testing.T) {
 	s.draw()
 	if strings.Contains(b.String(), "quiet") {
 		t.Fatalf("not quiet yet: %q", b.String())
+	}
+}
+
+func TestNoQuietNoteForGates(t *testing.T) {
+	var b bytes.Buffer
+	s := newStatus(&b, false)
+	s.quiet = "quiet %s"
+	s.begin("checking: mvn verify")
+	s.mu.Lock()
+	s.start, s.last = time.Now().Add(-5*time.Minute), time.Now().Add(-5*time.Minute)
+	s.draw()
+	s.mu.Unlock()
+	if strings.Contains(b.String(), "quiet") {
+		t.Fatalf("a gate is just working: %q", b.String())
 	}
 }

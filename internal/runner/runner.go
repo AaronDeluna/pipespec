@@ -330,7 +330,7 @@ func (r *Runner) runStep(ctx context.Context, t *task.Task, steps []flow.Step) e
 	runCtx, cancel := withTimeout(ctx, step.Timeout)
 	defer cancel()
 	label := func(en string) string { return fmt.Sprintf(r.tr(en), ag.Name) }
-	st.begin(trimLabel(label("%s is working"), 70))
+	st.beginAgent(trimLabel(label("%s is working"), 70))
 	res, runErr := r.runAgent(runCtx, ag, prompt, t, idx, stageDir, filepath.Join(stageDir, agentLog), 0)
 	if ctx.Err() != nil {
 		st.end(false, label("%s interrupted"))
