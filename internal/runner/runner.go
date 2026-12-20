@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/AaronDeluna/pipespec/internal/adapter"
@@ -22,6 +23,7 @@ import (
 	"github.com/AaronDeluna/pipespec/internal/bus"
 	"github.com/AaronDeluna/pipespec/internal/flow"
 	"github.com/AaronDeluna/pipespec/internal/gate"
+	"github.com/AaronDeluna/pipespec/internal/i18n"
 	"github.com/AaronDeluna/pipespec/internal/task"
 	"github.com/AaronDeluna/pipespec/internal/trace"
 )
@@ -57,6 +59,15 @@ type Runner struct {
 	Live bool
 
 	st *status
+
+	saysMu sync.Mutex
+	says   map[string]said // the last thing each agent said while working
+}
+
+// said is an agent's last message and how many actions it took since.
+type said struct {
+	text  string
+	after int
 }
 
 // out is where the runner prints: through the status line, so that output
@@ -71,6 +82,39 @@ func (r *Runner) out() *status {
 // HoldStatus hides the spinner while something else asks in the terminal.
 // Call the returned function when done.
 func (r *Runner) HoldStatus() func() { return r.out().hold() }
+
+// lang is the language of the project, for what the runner prints.
+func (r *Runner) lang() string { return r.Project.Config.Lang }
+
+func (r *Runner) tr(en string) string { return i18n.T(r.lang(), en) }
+
+// note remembers what an agent says, so a permission question can show why
+// the agent wants to act.
+func (r *Runner) note(agentName string, a adapter.Activity) {
+	r.saysMu.Lock()
+	defer r.saysMu.Unlock()
+	if r.says == nil {
+		r.says = map[string]said{}
+	}
+	s := r.says[agentName]
+	if a.Kind == adapter.Say {
+		s = said{text: strings.Join(strings.Fields(a.Text), " ")}
+	} else {
+		s.after++
+	}
+	r.says[agentName] = s
+}
+
+// LastSaid is what the agent said right before its latest actions, or "" if
+// it said nothing or has done several things since.
+func (r *Runner) LastSaid(agentName string) string {
+	r.saysMu.Lock()
+	defer r.saysMu.Unlock()
+	if s := r.says[agentName]; s.after <= 3 {
+		return s.text
+	}
+	return ""
+}
 
 // New returns a runner that prints progress to out.
 func New(p *flow.Project, out io.Writer) *Runner {
@@ -238,28 +282,29 @@ func (r *Runner) runStep(ctx context.Context, t *task.Task, steps []flow.Step) e
 
 	runCtx, cancel := withTimeout(ctx, step.Timeout)
 	defer cancel()
-	st.begin(trimLabel(ag.Name+" is working", 70))
+	label := func(en string) string { return fmt.Sprintf(r.tr(en), ag.Name) }
+	st.begin(trimLabel(label("%s is working"), 70))
 	res, runErr := r.runAgent(runCtx, ag, prompt, t, idx, stageDir, filepath.Join(stageDir, agentLog), 0)
 	if ctx.Err() != nil {
-		st.end(false, ag.Name+" interrupted")
+		st.end(false, label("%s interrupted"))
 		return ctx.Err() // interrupted by the user: the step will start again next time
 	}
 	if errors.Is(runErr, context.DeadlineExceeded) {
-		st.end(false, ag.Name+" timed out")
-		return r.escalate(t, fmt.Sprintf("step %s exceeded timeout %s", ag.Name, step.Timeout))
+		st.end(false, label("%s timed out"))
+		return r.escalate(t, fmt.Sprintf(r.tr("step %s exceeded timeout %s"), ag.Name, step.Timeout))
 	}
 	if runErr != nil {
-		st.end(false, ag.Name+" did not start")
-		return r.escalate(t, fmt.Sprintf("agent %s failed to start: %v", ag.Name, runErr))
+		st.end(false, label("%s did not start"))
+		return r.escalate(t, fmt.Sprintf(r.tr("agent %s failed to start: %v"), ag.Name, runErr))
 	}
 	_, statErr := os.Stat(handoff)
 	switch {
 	case res.ExitCode != 0:
-		st.end(false, ag.Name+" failed")
+		st.end(false, label("%s failed"))
 	case statErr != nil:
-		st.end(false, ag.Name+" finished without handoff.md")
+		st.end(false, label("%s finished without handoff.md"))
 	default:
-		st.end(true, ag.Name+" finished")
+		st.end(true, label("%s finished"))
 	}
 
 	if res.ExitCode != 0 {
@@ -298,12 +343,12 @@ func (r *Runner) checkGate(ctx context.Context, t *task.Task, steps []flow.Step,
 		})
 	case flow.GateShell:
 		r.printf("  gate: %s\n", g.Command)
-		r.out().begin(trimLabel("checking: "+g.Command, 70))
+		r.out().begin(trimLabel(fmt.Sprintf(r.tr("checking: %s"), g.Command), 70))
 		out, err = gate.Shell(ctx, g.Command, r.Project.Root, r.env(t, step.Agent, stageDir), filepath.Join(stageDir, gateLog))
 		r.out().end(out.Passed, "")
 	case flow.GateJudge:
 		r.printf("  gate: judge by %s\n", g.Checklist)
-		r.out().begin("the judge is reading " + g.Checklist)
+		r.out().begin(fmt.Sprintf(r.tr("the judge is reading %s"), g.Checklist))
 		out, err = r.judge(ctx, t, step, stageDir)
 		r.out().end(out.Passed, "")
 	}
@@ -311,7 +356,7 @@ func (r *Runner) checkGate(ctx context.Context, t *task.Task, steps []flow.Step,
 		return ctx.Err()
 	}
 	if err != nil {
-		return r.escalate(t, fmt.Sprintf("the gate of step %s could not run: %v", step.Agent, err))
+		return r.escalate(t, fmt.Sprintf(r.tr("the gate of step %s could not run: %v"), step.Agent, err))
 	}
 	if out.Passed {
 		passed.Detail = out.Summary
@@ -421,10 +466,10 @@ func (r *Runner) fail(t *task.Task, steps []flow.Step, idx int, summary, details
 	}
 
 	if step.OnFail == "" {
-		return r.escalate(t, fmt.Sprintf("step %s failed: %s", step.Agent, summary))
+		return r.escalate(t, fmt.Sprintf(r.tr("step %s failed: %s"), step.Agent, summary))
 	}
 	if t.Status.Returns[step.Agent] >= MaxReturns {
-		return r.escalate(t, fmt.Sprintf("step %s already returned the task to %s %d times", step.Agent, step.OnFail, MaxReturns))
+		return r.escalate(t, fmt.Sprintf(r.tr("step %s already returned the task to %s %d times"), step.Agent, step.OnFail, MaxReturns))
 	}
 
 	target := returnTarget(steps, idx, step.OnFail)
@@ -510,6 +555,7 @@ func (r *Runner) buildPrompt(t *task.Task, steps []flow.Step, idx int, stageDir 
 			}
 		}
 	}
+	in.Lang = r.lang()
 	return stepPrompt(in), nil
 }
 
@@ -531,7 +577,10 @@ func (r *Runner) runAgent(ctx context.Context, ag agent.Agent, prompt string, t 
 		if depth > 0 { // answering a question from another agent
 			indent = "    " + ag.Name + " │ "
 		}
-		req.Progress = func(a adapter.Activity) { printActivity(r.out(), indent, a) }
+		req.Progress = func(a adapter.Activity) {
+			r.note(ag.Name, a)
+			printActivity(r.out(), indent, a, r.lang())
+		}
 	}
 	if r.BusCommand != "" {
 		req.Bus = &adapter.Bus{Command: r.BusCommand, Args: []string{
@@ -632,7 +681,7 @@ func (r *Runner) env(t *task.Task, agentName, stageDir string) []string {
 
 func (r *Runner) printf(format string, args ...any) {
 	if r.Out != nil {
-		fmt.Fprintf(r.out(), format, args...)
+		fmt.Fprintf(r.out(), r.tr(format), args...)
 	}
 }
 

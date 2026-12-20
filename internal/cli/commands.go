@@ -15,6 +15,7 @@ import (
 
 	"github.com/AaronDeluna/pipespec/internal/adapter"
 	"github.com/AaronDeluna/pipespec/internal/flow"
+	"github.com/AaronDeluna/pipespec/internal/i18n"
 	"github.com/AaronDeluna/pipespec/internal/openspec"
 	"github.com/AaronDeluna/pipespec/internal/permit"
 	"github.com/AaronDeluna/pipespec/internal/runner"
@@ -165,6 +166,7 @@ func newRunCmd(opts *options) *cobra.Command {
 				return err
 			}
 			out := cmd.OutOrStdout()
+			lang := p.Config.Lang
 			desc := text
 			if from != "" {
 				data, err := os.ReadFile(from)
@@ -184,14 +186,14 @@ func newRunCmd(opts *options) *cobra.Command {
 					return err
 				}
 				for _, id := range escalated {
-					fmt.Fprintf(out, "skip %s: escalated, fix it and run: pipespec run %s\n", id, id)
+					say(out, lang, "skip %s: escalated, fix it and run: pipespec run %s\n", id, id)
 				}
 				if len(ids) == 0 {
-					fmt.Fprintln(out, "Nothing to run. Start a task: pipespec run <task-id> --from ticket.md")
-					fmt.Fprintln(out, "or put a task.md into pipespec/tasks/<task-id>/ and run again.")
+					sayln(out, lang, "Nothing to run. Start a task: pipespec run <task-id> --from ticket.md")
+					sayln(out, lang, "or put a task.md into pipespec/tasks/<task-id>/ and run again.")
 					return nil
 				}
-				fmt.Fprintf(out, "Tasks to run: %s\n", strings.Join(ids, ", "))
+				say(out, lang, "Tasks to run: %s\n", strings.Join(ids, ", "))
 			}
 
 			s, err := newSession(cmd, p, noBus, noInput)
@@ -257,6 +259,7 @@ func newSession(cmd *cobra.Command, p *flow.Project, noBus, noInput bool) (*sess
 		s.in = bufio.NewReader(cmd.InOrStdin())
 		if s.r.BusCommand != "" { // permission requests travel through the bus
 			dec := newTerminalDecider(s.in, out)
+			dec.lang, dec.said = p.Config.Lang, s.r.LastSaid
 			broker, err := permit.Listen(func(req permit.Request) permit.Decision {
 				defer s.r.HoldStatus()() // no spinner over the question
 				return dec.Decide(req)
@@ -308,17 +311,18 @@ func newStatusCmd(opts *options) *cobra.Command {
 			}
 			s := t.Status
 			out := cmd.OutOrStdout()
-			fmt.Fprintf(out, "Task:     %s\n", s.Task)
-			fmt.Fprintf(out, "State:    %s\n", stateText(s.State))
-			fmt.Fprintf(out, "Step:     %d (%s), attempt %d\n", s.Step, s.Agent, s.Attempt)
+			lang := p.Config.Lang
+			say(out, lang, "Task:     %s\n", s.Task)
+			say(out, lang, "State:    %s\n", stateText(lang, s.State))
+			say(out, lang, "Step:     %d (%s), attempt %d\n", s.Step, s.Agent, s.Attempt)
 			if s.Reason != "" {
-				fmt.Fprintf(out, "Reason:   %s\n", s.Reason)
+				say(out, lang, "Reason:   %s\n", s.Reason)
 			}
 			if s.Feedback != "" {
-				fmt.Fprintf(out, "Feedback: %s\n", s.Feedback)
+				say(out, lang, "Feedback: %s\n", s.Feedback)
 			}
-			fmt.Fprintf(out, "Folder:   %s\n", t.Dir)
-			fmt.Fprintf(out, "Updated:  %s\n", s.Updated.Local().Format("2006-01-02 15:04:05"))
+			say(out, lang, "Folder:   %s\n", t.Dir)
+			say(out, lang, "Updated:  %s\n", s.Updated.Local().Format("2006-01-02 15:04:05"))
 			return nil
 		},
 	}
@@ -425,16 +429,17 @@ func listTasks(cmd *cobra.Command, p *flow.Project) error {
 		}
 	}
 	out := cmd.OutOrStdout()
+	lang := p.Config.Lang
 	if len(tasks) == 0 && len(fresh) == 0 {
-		fmt.Fprintln(out, "No active tasks. Start one: pipespec run <task-id> --from ticket.md")
+		sayln(out, lang, "No active tasks. Start one: pipespec run <task-id> --from ticket.md")
 		return nil
 	}
 	for _, t := range tasks {
 		s := t.Status
-		fmt.Fprintf(out, "%-14s step %d %-12s %s\n", t.ID, s.Step, s.Agent, stateText(s.State))
+		say(out, lang, "%-14s step %d %-12s %s\n", t.ID, s.Step, s.Agent, stateText(lang, s.State))
 	}
 	for _, id := range fresh {
-		fmt.Fprintf(out, "%-14s %-19s new, starts with: pipespec run\n", id, "")
+		say(out, lang, "%-14s %-19s new, starts with: pipespec run\n", id, "")
 	}
 	return nil
 }
@@ -471,16 +476,16 @@ func printTrace(cmd *cobra.Command, events []trace.Event) {
 	}
 }
 
-func stateText(s task.State) string {
+func stateText(lang string, s task.State) string {
 	switch s {
 	case task.Running:
-		return "running"
+		return i18n.T(lang, "running")
 	case task.WaitingApproval:
-		return "waiting for approval (pipespec approve / reject)"
+		return i18n.T(lang, "waiting for approval (pipespec approve / reject)")
 	case task.Escalated:
-		return "escalated, needs a human"
+		return i18n.T(lang, "escalated, needs a human")
 	case task.Done:
-		return "done"
+		return i18n.T(lang, "done")
 	}
 	return string(s)
 }

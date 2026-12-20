@@ -63,3 +63,16 @@ type syncBuf struct {
 
 func (s *syncBuf) Write(p []byte) (int, error) { s.mu.Lock(); defer s.mu.Unlock(); return s.b.Write(p) }
 func (s *syncBuf) String() string              { s.mu.Lock(); defer s.mu.Unlock(); return s.b.String() }
+
+func TestStatusKeepsLinesWhileHeld(t *testing.T) {
+	var b bytes.Buffer
+	s := newStatus(&b, false)
+	release := s.hold()
+	b.WriteString("allow? ")
+	fmt.Fprintf(s, "    $ docker version\n") // the agent goes on while the question waits
+	b.WriteString("y\n")
+	release()
+	if got := b.String(); got != "allow? y\n    $ docker version\n" {
+		t.Fatalf("lines must wait for the answer, got %q", got)
+	}
+}

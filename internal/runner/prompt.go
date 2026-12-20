@@ -18,6 +18,7 @@ type stepInput struct {
 	StageDir    string
 	HandoffPath string
 	AskTargets  []string // earlier steps the agent may ask through the bus
+	Lang        string   // language of the person watching the run
 }
 
 // maxInline limits how much of a file goes into the prompt.
@@ -47,6 +48,10 @@ func stepPrompt(in stepInput) string {
 	if len(in.AskTargets) > 0 {
 		fmt.Fprintf(&b, "- If you cannot continue without clarification, ask with the ask tool of the pipespec server. You can ask: %s.\n",
 			strings.Join(in.AskTargets, ", "))
+	}
+	b.WriteString("- Give every shell command a short description of what it does and why. A person may have to approve the command and reads this description.\n")
+	if in.Lang == "ru" {
+		b.WriteString("- The person watching the run reads Russian: write your messages while you work and the descriptions of your commands in Russian. Files keep the language your instructions ask for.\n")
 	}
 	fmt.Fprintf(&b, "- When you finish, you must write %s: what was done, what the next stage needs to know, what is still open. Without this file the stage does not count.\n", in.HandoffPath)
 	return b.String()

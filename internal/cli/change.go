@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/AaronDeluna/pipespec/internal/flow"
+	"github.com/AaronDeluna/pipespec/internal/i18n"
 	"github.com/AaronDeluna/pipespec/internal/openspec"
 	"github.com/AaronDeluna/pipespec/internal/task"
 )
@@ -42,6 +43,7 @@ func newChangeCmd(opts *options) *cobra.Command {
 				return openSpecMissing(p)
 			}
 			out := cmd.OutOrStdout()
+			lang := p.Config.Lang
 
 			var names []string
 			if len(args) == 1 {
@@ -51,7 +53,7 @@ func newChangeCmd(opts *options) *cobra.Command {
 				name := args[0]
 				if !task.Exists(p.TasksDir(), name) {
 					if _, err := task.Open(p.TasksDir(), name); err == nil {
-						fmt.Fprintf(out, "%s is already done (the task is archived). Archive the change: openspec archive %s\n", name, name)
+						say(out, lang, "%s is already done (the task is archived). Archive the change: openspec archive %s\n", name, name)
 						return nil
 					}
 					if !openspec.Exists(dir, name) {
@@ -71,10 +73,14 @@ func newChangeCmd(opts *options) *cobra.Command {
 			}
 			defer s.close()
 			if len(args) == 0 && !yes && s.interactive {
-				ok, err := confirm(s, fmt.Sprintf("Run %d %s one after another?", len(names), plural(len(names), "change", "changes")))
+				question := i18n.T(lang, "Run this change?")
+				if len(names) > 1 {
+					question = fmt.Sprintf(i18n.T(lang, "Run %d changes one after another?"), len(names))
+				}
+				ok, err := confirm(s, question)
 				if err != nil || !ok {
 					if err == nil {
-						fmt.Fprintln(out, "Cancelled, nothing started.")
+						sayln(out, lang, "Cancelled, nothing started.")
 					}
 					return err
 				}
@@ -101,18 +107,18 @@ func newChangeCmd(opts *options) *cobra.Command {
 				}
 				results = append(results, changeResult{name, state, err})
 				if state == task.Done {
-					fmt.Fprintf(out, "✓ change %s is done. Archive it in OpenSpec: openspec archive %s\n", name, name)
+					say(out, lang, "✓ change %s is done. Archive it in OpenSpec: openspec archive %s\n", name, name)
 					continue
 				}
 				if !keepGoing && i < len(names)-1 {
 					rest := names[i+1:]
-					fmt.Fprintf(out, "\nStopped: %s is not done, the next changes may build on it.\n", name)
-					fmt.Fprintf(out, "Not started: %s. Run them anyway: pipespec change --keep-going\n", strings.Join(rest, ", "))
+					say(out, lang, "\nStopped: %s is not done, the next changes may build on it.\n", name)
+					say(out, lang, "Not started: %s. Run them anyway: pipespec change --keep-going\n", strings.Join(rest, ", "))
 					break
 				}
 			}
 			if len(names) > 1 {
-				printSummary(out, results)
+				printSummary(out, lang, results)
 			}
 			for _, r := range results {
 				if r.err != nil || r.state == task.Escalated {
@@ -143,8 +149,9 @@ type changeCheck struct {
 
 // classify says whether a change should run when all changes are run.
 func classify(p *flow.Project, dir, name string) changeCheck {
+	lang := p.Config.Lang
 	if err := task.CheckID(name); err != nil {
-		return changeCheck{"the name cannot be a task id, skipped"}
+		return changeCheck{i18n.T(lang, "the name cannot be a task id, skipped")}
 	}
 	if task.Exists(p.TasksDir(), name) {
 		t, err := task.Open(p.TasksDir(), name)
@@ -152,23 +159,24 @@ func classify(p *flow.Project, dir, name string) changeCheck {
 		case err != nil:
 			return changeCheck{err.Error()}
 		case t.Status.State == task.Escalated:
-			return changeCheck{"escalated, fix it and run: pipespec change " + name}
+			return changeCheck{fmt.Sprintf(i18n.T(lang, "escalated, fix it and run: pipespec change %s"), name)}
 		case t.Status.State == task.Done:
-			return changeCheck{"done"}
+			return changeCheck{i18n.T(lang, "done")}
 		}
 		return changeCheck{}
 	}
 	if _, err := task.Open(p.TasksDir(), name); err == nil {
-		return changeCheck{"already done (the task is archived). Archive the change: openspec archive " + name}
+		return changeCheck{fmt.Sprintf(i18n.T(lang, "already done (the task is archived). Archive the change: openspec archive %s"), name)}
 	}
 	if !openspec.Exists(dir, name) {
-		return changeCheck{"no such change in " + filepath.Join(dir, "changes")}
+		return changeCheck{fmt.Sprintf(i18n.T(lang, "no such change in %s"), filepath.Join(dir, "changes"))}
 	}
 	return changeCheck{}
 }
 
 // pickChanges lists the active changes and says which of them will run.
 func pickChanges(p *flow.Project, dir string, out io.Writer) ([]string, error) {
+	lang := p.Config.Lang
 	all, err := openspec.Changes(dir)
 	if err != nil {
 		return nil, err
@@ -176,21 +184,21 @@ func pickChanges(p *flow.Project, dir string, out io.Writer) ([]string, error) {
 	var names []string
 	for _, name := range all {
 		if c := classify(p, dir, name); c.skip != "" {
-			fmt.Fprintf(out, "skip %s: %s\n", name, c.skip)
+			say(out, lang, "skip %s: %s\n", name, c.skip)
 			continue
 		}
 		names = append(names, name)
 	}
 	if len(names) == 0 {
-		fmt.Fprintln(out, "No OpenSpec changes to run. Create one with OpenSpec, then: pipespec change <name>")
+		sayln(out, lang, "No OpenSpec changes to run. Create one with OpenSpec, then: pipespec change <name>")
 		return nil, nil
 	}
-	fmt.Fprintln(out, "OpenSpec changes to run, in this order:")
+	sayln(out, lang, "OpenSpec changes to run, in this order:")
 	for i, n := range names {
-		state := "new"
+		state := i18n.T(lang, "new")
 		if task.Exists(p.TasksDir(), n) {
 			if t, err := task.Open(p.TasksDir(), n); err == nil {
-				state = fmt.Sprintf("step %d (%s), %s", t.Status.Step, t.Status.Agent, stateText(t.Status.State))
+				state = fmt.Sprintf(i18n.T(lang, "step %d (%s), %s"), t.Status.Step, t.Status.Agent, stateText(lang, t.Status.State))
 			}
 		}
 		fmt.Fprintf(out, "  %d. %-28s %s\n", i+1, n, state)
@@ -219,10 +227,10 @@ type changeResult struct {
 	err   error
 }
 
-func printSummary(out io.Writer, results []changeResult) {
-	fmt.Fprintln(out, "\nSummary:")
+func printSummary(out io.Writer, lang string, results []changeResult) {
+	sayln(out, lang, "\nSummary:")
 	for _, r := range results {
-		mark, text := "•", stateText(r.state)
+		mark, text := "•", stateText(lang, r.state)
 		switch {
 		case r.err != nil:
 			mark, text = "✗", r.err.Error()
@@ -233,11 +241,4 @@ func printSummary(out io.Writer, results []changeResult) {
 		}
 		fmt.Fprintf(out, "  %s %-28s %s\n", mark, r.name, text)
 	}
-}
-
-func plural(n int, one, many string) string {
-	if n == 1 {
-		return one
-	}
-	return many
 }

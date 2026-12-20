@@ -63,3 +63,24 @@ func TestPastedTextIsNotAnAnswer(t *testing.T) {
 		t.Fatalf("the hint should come once per burst, got %d times:\n%s", n, out.String())
 	}
 }
+
+func TestDeciderShowsWhyInRussian(t *testing.T) {
+	req := permit.Request{Agent: "dev", Tool: "Bash", Input: json.RawMessage(`{"command":"java -version","description":"Узнать версию JDK"}`)}
+	var out bytes.Buffer
+	d := newTerminalDecider(bufio.NewReader(&typist{lines: []string{"y\n"}}), &out)
+	d.lang = "ru"
+	d.Decide(req)
+	for _, want := range []string{"dev просит разрешение на Bash", "зачем: Узнать версию JDK", "$ java -version", "[y] разрешить один раз"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("want %q in:\n%s", want, out.String())
+		}
+	}
+
+	out.Reset()
+	d = newTerminalDecider(bufio.NewReader(&typist{lines: []string{"y\n"}}), &out)
+	d.said = func(string) string { return "Check the cached Maven versions." }
+	d.Decide(permit.Request{Agent: "dev", Tool: "Bash", Input: json.RawMessage(`{"command":"ls ~/.m2"}`)})
+	if !strings.Contains(out.String(), "the agent says: Check the cached Maven versions.") {
+		t.Errorf("without a description the agent's words explain the action:\n%s", out.String())
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/AaronDeluna/pipespec/internal/flow"
+	"github.com/AaronDeluna/pipespec/internal/i18n"
 	"github.com/AaronDeluna/pipespec/internal/runner"
 	"github.com/AaronDeluna/pipespec/internal/task"
 )
@@ -37,6 +38,7 @@ func runInteractive(ctx context.Context, p *flow.Project, r *runner.Runner, id, 
 // review shows the result of the waiting step and asks for a decision.
 // It returns true when the task should continue right away.
 func review(p *flow.Project, id string, in *bufio.Reader, out io.Writer) (bool, error) {
+	lang := p.Config.Lang
 	t, err := task.Open(p.TasksDir(), id)
 	if err != nil {
 		return false, err
@@ -45,45 +47,45 @@ func review(p *flow.Project, id string, in *bufio.Reader, out io.Writer) (bool, 
 	handoff := filepath.Join(t.StageDir(s.Step, s.Agent), task.HandoffFile)
 
 	fmt.Fprintln(out, strings.Repeat("─", 60))
-	fmt.Fprintf(out, "Step %d (%s) is done and waits for your review.\n", s.Step, s.Agent)
-	fmt.Fprintf(out, "Result: %s\n\n", relTo(p.Root, handoff))
-	printPreview(out, handoff)
+	say(out, lang, "Step %d (%s) is done and waits for your review.\n", s.Step, s.Agent)
+	say(out, lang, "Result: %s\n\n", relTo(p.Root, handoff))
+	printPreview(out, lang, handoff)
 	fmt.Fprintln(out, strings.Repeat("─", 60))
 
 	// The runner prints its own "Next: pipespec run" hints; here we continue by ourselves.
 	quiet := runner.New(p, io.Discard)
 	for {
-		answer, ok := ask(in, out, "Accept? [y] accept  [n] send back with a note  [l] decide later: ")
+		answer, ok := ask(in, out, i18n.T(lang, "Accept? [y] accept  [n] send back with a note  [l] decide later: "))
 		switch strings.ToLower(answer) {
 		case "y", "yes":
 			if err := quiet.Approve(id); err != nil {
 				return false, err
 			}
-			fmt.Fprintln(out, "✓ accepted")
+			sayln(out, lang, "✓ accepted")
 			return true, nil
 		case "n", "no":
-			note, ok := ask(in, out, "What should be fixed? (the agent gets this): ")
+			note, ok := ask(in, out, i18n.T(lang, "What should be fixed? (the agent gets this): "))
 			for note == "" && ok {
-				fmt.Fprintln(out, "  a note is required, the agent needs to know what to fix")
-				note, ok = ask(in, out, "What should be fixed? ")
+				sayln(out, lang, "  a note is required, the agent needs to know what to fix")
+				note, ok = ask(in, out, i18n.T(lang, "What should be fixed? "))
 			}
 			if note == "" {
-				fmt.Fprintf(out, "⏸ left waiting. Later: pipespec run %s\n", id)
+				say(out, lang, "⏸ left waiting. Later: pipespec run %s\n", id)
 				return false, nil
 			}
 			if err := quiet.Reject(id, note); err != nil {
 				return false, err
 			}
-			fmt.Fprintln(out, "↩ sent back with your note")
+			sayln(out, lang, "↩ sent back with your note")
 			return true, nil
 		case "l", "later", "":
 			if answer == "" && ok {
 				continue // just Enter: ask again
 			}
-			fmt.Fprintf(out, "⏸ left waiting. Later: pipespec run %s\n", id)
+			say(out, lang, "⏸ left waiting. Later: pipespec run %s\n", id)
 			return false, nil
 		default:
-			fmt.Fprintln(out, "  type y, n or l")
+			sayln(out, lang, "  type y, n or l")
 		}
 	}
 }
@@ -112,10 +114,10 @@ func drain(in *bufio.Reader) {
 	}
 }
 
-func printPreview(out io.Writer, path string) {
+func printPreview(out io.Writer, lang, path string) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		fmt.Fprintf(out, "(cannot read the result: %v)\n", err)
+		say(out, lang, "(cannot read the result: %v)\n", err)
 		return
 	}
 	lines := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
@@ -127,7 +129,7 @@ func printPreview(out io.Writer, path string) {
 		fmt.Fprintln(out, "  "+l)
 	}
 	if rest := len(lines) - len(shown); rest > 0 {
-		fmt.Fprintf(out, "  … %d more lines in the file\n", rest)
+		say(out, lang, "  … %d more lines in the file\n", rest)
 	}
 }
 
@@ -149,4 +151,13 @@ func relTo(base, path string) string {
 		return rel
 	}
 	return path
+}
+
+// say prints a message in the project language.
+func say(out io.Writer, lang, format string, args ...any) {
+	fmt.Fprintf(out, i18n.T(lang, format), args...)
+}
+
+func sayln(out io.Writer, lang, text string) {
+	fmt.Fprintln(out, i18n.T(lang, text))
 }

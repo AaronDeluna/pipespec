@@ -25,6 +25,7 @@ type status struct {
 	frame  int
 	active bool
 	held   int
+	later  []byte // printed while held: shown after the question
 	stop   chan struct{}
 	done   chan struct{}
 }
@@ -47,6 +48,10 @@ func (s *status) Write(p []byte) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.w == nil {
+		return len(p), nil
+	}
+	if s.held > 0 { // a question is on screen: do not print into it
+		s.later = append(s.later, p...)
 		return len(p), nil
 	}
 	if s.shown() {
@@ -120,7 +125,7 @@ func (s *status) end(ok bool, text string) {
 	if s.w == nil {
 		return
 	}
-	if s.live {
+	if s.live && s.held == 0 {
 		io.WriteString(s.w, "\r\x1b[2K")
 	}
 	if text == "" {
@@ -130,11 +135,17 @@ func (s *status) end(ok bool, text string) {
 	if !ok {
 		mark = s.paint("31", "✗")
 	}
-	fmt.Fprintf(s.w, "%s %s %s\n", mark, text, s.paint("2", "· "+el))
+	line := fmt.Sprintf("%s %s %s\n", mark, text, s.paint("2", "· "+el))
+	if s.held > 0 {
+		s.later = append(s.later, line...)
+		return
+	}
+	io.WriteString(s.w, line)
 }
 
 // hold hides the spinner while someone else uses the terminal, for example
-// a permission question. The returned function brings it back.
+// a permission question, and keeps what the runner prints until then. The
+// returned function prints it and brings the spinner back.
 func (s *status) hold() func() {
 	s.mu.Lock()
 	if s.shown() {
@@ -148,6 +159,10 @@ func (s *status) hold() func() {
 			s.mu.Lock()
 			defer s.mu.Unlock()
 			s.held--
+			if s.held == 0 && len(s.later) > 0 {
+				s.w.Write(s.later)
+				s.later = nil
+			}
 			if s.shown() {
 				s.draw()
 			}

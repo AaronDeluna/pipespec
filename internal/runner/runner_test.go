@@ -330,3 +330,32 @@ func contains(list []string, s string) bool {
 	}
 	return false
 }
+
+func TestLastSaid(t *testing.T) {
+	r := &Runner{}
+	r.note("dev", adapter.Activity{Kind: adapter.Say, Text: "Check  the\nJDK"})
+	r.note("dev", adapter.Activity{Kind: adapter.Run, Text: "java -version"})
+	if got := r.LastSaid("dev"); got != "Check the JDK" {
+		t.Fatalf("LastSaid = %q", got)
+	}
+	for range 3 {
+		r.note("dev", adapter.Activity{Kind: adapter.Run, Text: "ls"})
+	}
+	if got := r.LastSaid("dev"); got != "" {
+		t.Fatalf("old words must not explain new actions, got %q", got)
+	}
+	if r.LastSaid("other") != "" {
+		t.Fatal("another agent said nothing")
+	}
+}
+
+func TestPromptAsksForRussian(t *testing.T) {
+	in := stepInput{Agent: "dev", Step: 1, Total: 1, TaskID: "T-1", Lang: "ru"}
+	if p := stepPrompt(in); !strings.Contains(p, "in Russian") || !strings.Contains(p, "short description") {
+		t.Fatalf("prompt:\n%s", p)
+	}
+	in.Lang = ""
+	if strings.Contains(stepPrompt(in), "Russian") {
+		t.Fatal("no Russian rule without lang ru")
+	}
+}
