@@ -76,3 +76,21 @@ func TestStatusKeepsLinesWhileHeld(t *testing.T) {
 		t.Fatalf("lines must wait for the answer, got %q", got)
 	}
 }
+
+func TestStatusSaysWhenQuiet(t *testing.T) {
+	var b bytes.Buffer
+	s := newStatus(&b, false)
+	s.quiet = "quiet %s"
+	s.label, s.start, s.active = "dev is working", time.Now().Add(-3*time.Minute), true
+	s.last = time.Now().Add(-2 * time.Minute)
+	s.draw()
+	if !strings.Contains(b.String(), "· 3m00s · quiet 2m00s") {
+		t.Fatalf("got %q", b.String())
+	}
+	b.Reset()
+	s.last = time.Now()
+	s.draw()
+	if strings.Contains(b.String(), "quiet") {
+		t.Fatalf("not quiet yet: %q", b.String())
+	}
+}

@@ -83,6 +83,7 @@ type said struct {
 func (r *Runner) out() *status {
 	if r.st == nil {
 		r.st = newStatus(r.Out, r.Live)
+		r.st.quiet = r.tr("no new actions for %s")
 	}
 	return r.st
 }

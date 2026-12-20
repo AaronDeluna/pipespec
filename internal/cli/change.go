@@ -169,8 +169,6 @@ func classify(p *flow.Project, dir, name string) changeCheck {
 		switch {
 		case err != nil:
 			return changeCheck{err.Error()}
-		case t.Status.State == task.Escalated:
-			return changeCheck{fmt.Sprintf(i18n.T(lang, "escalated, fix it and run: pipespec change %s"), name)}
 		case t.Status.State == task.Done:
 			return changeCheck{i18n.T(lang, "done")}
 		}

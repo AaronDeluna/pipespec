@@ -12,7 +12,7 @@ func TestCodexActivity(t *testing.T) {
 		`{"type":"item.completed","item":{"type":"command_execution","command":"ls","exit_code":2,"aggregated_output":"ls: x: No such file\n"}}`: {{Kind: Fail, Text: "exit 2", Output: "ls: x: No such file\n"}},
 		`{"type":"item.completed","item":{"type":"file_change","changes":[{"path":"/p/a/B.java","kind":"add"}]}}`:                                {{Kind: Edit, Text: "add a/B.java"}},
 		`{"type":"item.completed","item":{"type":"agent_message","text":"Готово"}}`:                                                              {{Kind: Say, Text: "Готово"}},
-		`{"type":"item.completed","item":{"type":"reasoning","text":"hmm"}}`:                                                                     nil,
+		`{"type":"item.completed","item":{"type":"reasoning","text":"hmm"}}`:                                                                     {{Kind: Think, Text: "hmm"}},
 		`not json`: nil,
 	}
 	for line, want := range cases {

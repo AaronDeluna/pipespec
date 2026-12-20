@@ -23,6 +23,7 @@ const (
 	Search = "search" // searched files or the web
 	Tool   = "tool"   // any other tool, MCP included
 	Fail   = "fail"   // the last action failed
+	Think  = "think"  // a summary of the agent's reasoning
 )
 
 // codexActivity turns one line of `codex exec --json` into activities.
@@ -61,6 +62,8 @@ func codexActivity(line []byte, workDir string) []Activity {
 			out = append(out, Activity{Kind: Edit, Text: c.Kind + " " + relPath(c.Path, workDir)})
 		}
 		return out
+	case ev.Type == "item.completed" && it.Type == "reasoning":
+		return []Activity{{Kind: Think, Text: it.Text}}
 	case ev.Type == "item.completed" && it.Type == "agent_message":
 		return []Activity{{Kind: Say, Text: it.Text}}
 	case ev.Type == "item.started" && it.Type == "mcp_tool_call":

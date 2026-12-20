@@ -21,10 +21,11 @@ var activityMark = map[string]string{
 }
 
 const (
-	defaultWidth = 120 // when the terminal width is unknown, as in a log file
-	maxSayLines  = 30  // a longer message is cut, the full text is in agent.log
-	maxCmdLines  = 3   // the first line of a command, wrapped
-	maxFailLines = 4   // the end of a failed command's output
+	defaultWidth  = 120 // when the terminal width is unknown, as in a log file
+	maxSayLines   = 30  // a longer message is cut, the full text is in agent.log
+	maxCmdLines   = 3   // the first line of a command, wrapped
+	maxFailLines  = 4   // the end of a failed command's output
+	maxThinkLines = 6   // a reasoning summary is a hint, not the main text
 )
 
 // look is how activity is printed: the width to wrap at, colors, language.
@@ -90,6 +91,20 @@ func printActivity(w io.Writer, indent string, a adapter.Activity, l look) {
 				put(l.paint("33", "$")+" ", s)
 			} else {
 				put("  ", s)
+			}
+		}
+
+	case adapter.Think:
+		text := strings.Trim(strings.TrimSpace(a.Text), "*") // summaries come as **Title**
+		lines := wrapText(text, width-2)
+		if len(lines) > maxThinkLines {
+			lines = append(lines[:maxThinkLines], "…")
+		}
+		for i, s := range lines {
+			if i == 0 {
+				put(l.paint("2", "∴ "+s), "")
+			} else {
+				put(l.paint("2", "  "+s), "")
 			}
 		}
 

@@ -61,23 +61,23 @@ func TestChangeStopsAtFirstFailure(t *testing.T) {
 		t.Fatalf("the agent did not get the proposal: %v", p)
 	}
 
-	// Escalated a-one is skipped now; b-two runs and is done.
-	out, err = runCLI(root, "change", "--no-input")
-	if err != nil {
-		t.Fatalf("%v\n%s", err, out)
+	// Running again means a human fixed a-one: it resumes first, and b-two
+	// still waits for it, since later changes build on earlier ones.
+	out, _ = runCLI(root, "change", "--no-input")
+	if !strings.Contains(out, "resuming after escalation") || task.Exists(tasks, "b-two") {
+		t.Fatalf("a-one must resume before b-two:\n%s", out)
 	}
-	if !strings.Contains(out, "skip a-one: escalated") || !strings.Contains(out, "openspec archive b-two") {
+
+	// --keep-going runs b-two anyway.
+	out, _ = runCLI(root, "change", "--no-input", "--keep-going")
+	if !strings.Contains(out, "openspec archive b-two") {
 		t.Fatalf("unexpected output:\n%s", out)
 	}
 	if _, err := task.Open(tasks, "b-two"); err != nil || task.Exists(tasks, "b-two") {
 		t.Fatal("b-two must be done and archived")
 	}
 
-	// Nothing left, and a done change by name is reported, not rerun.
-	out, _ = runCLI(root, "change", "--no-input")
-	if !strings.Contains(out, "No OpenSpec changes to run") {
-		t.Fatalf("unexpected output:\n%s", out)
-	}
+	// A done change by name is reported, not rerun.
 	out, err = runCLI(root, "change", "b-two", "--no-input")
 	if err != nil || !strings.Contains(out, "already done") {
 		t.Fatalf("%v\n%s", err, out)

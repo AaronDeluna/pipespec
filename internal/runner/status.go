@@ -25,10 +25,15 @@ type status struct {
 	frame  int
 	active bool
 	held   int
-	later  []byte // printed while held: shown after the question
+	later  []byte    // printed while held: shown after the question
+	last   time.Time // when something was last printed
+	quiet  string    // format of the note "nothing happened for %s"
 	stop   chan struct{}
 	done   chan struct{}
 }
+
+// quietAfter is how long without output before the spinner says so.
+const quietAfter = 20 * time.Second
 
 var spinFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 
@@ -57,6 +62,7 @@ func (s *status) Write(p []byte) (int, error) {
 	if s.shown() {
 		io.WriteString(s.w, "\r\x1b[2K")
 	}
+	s.last = time.Now()
 	n, err := s.w.Write(p)
 	if s.shown() && (len(p) == 0 || p[len(p)-1] == '\n') {
 		s.draw()
@@ -68,8 +74,13 @@ func (s *status) shown() bool { return s.live && s.active && s.held == 0 }
 
 // draw writes the spinner line; the caller holds mu.
 func (s *status) draw() {
-	el := formatElapsed(time.Since(s.start))
-	fmt.Fprintf(s.w, "\r\x1b[2K%s %s %s", s.paint("36", spinFrames[s.frame%len(spinFrames)]), s.label, s.paint("2", "· "+el))
+	el := "· " + formatElapsed(time.Since(s.start))
+	// An agent that thinks or writes a long file sends nothing for minutes:
+	// say so, so that it does not look stuck.
+	if q := time.Since(s.last); s.quiet != "" && q >= quietAfter && !s.last.IsZero() {
+		el += " · " + fmt.Sprintf(s.quiet, formatElapsed(q))
+	}
+	fmt.Fprintf(s.w, "\r\x1b[2K%s %s %s", s.paint("36", spinFrames[s.frame%len(spinFrames)]), s.label, s.paint("2", el))
 }
 
 // begin shows the spinner with label until end is called.
@@ -77,6 +88,7 @@ func (s *status) begin(label string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.label, s.start, s.frame, s.active = label, time.Now(), 0, true
+	s.last = s.start
 	if !s.live || s.w == nil {
 		return
 	}
