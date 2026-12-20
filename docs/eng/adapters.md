@@ -43,7 +43,7 @@ In headless mode the agent cannot ask for permission itself. When `pipespec run`
 
 ## codex
 
-Runs `codex exec --json --sandbox workspace-write --cd <project> -`, prompt on stdin.
+Runs `codex exec --json --cd <project> -`, prompt on stdin.
 
 Codex has no flag for a system prompt, so `AGENT.md` goes in front of the prompt. The bus is attached with `-c mcp_servers.pipespec...`.
 
@@ -54,10 +54,20 @@ model = "gpt-6-luna"
 model_reasoning_effort = "low"
 ```
 
-Tables (`[section]`) are not supported there, but dotted keys work. For example, Maven needs to write to `~/.m2`, which the `workspace-write` sandbox blocks:
+Tables (`[section]`) are not supported there, but dotted keys work.
+
+**What the agent may do.** PipeSpec passes no sandbox flag: you choose it with `sandbox_mode` in the agent's `config.toml`. The template writes `workspace-write`. Without the line Codex takes the mode from your `~/.codex/config.toml`, read-only if none is set, and `pipespec flow validate` warns about it.
+
+```toml
+sandbox_mode = "workspace-write"      # write only inside the project, no network, no Docker
+# sandbox_mode = "danger-full-access" # like your own terminal: network, Docker, ~/.m2
+```
+
+In between: keep `workspace-write` and open only what the build needs, for example Maven's `~/.m2` and the network:
 
 ```toml
 sandbox_workspace_write.writable_roots = ["/Users/you/.m2"]
+sandbox_workspace_write.network_access = true
 ```
 
 ## qwen and gigacode

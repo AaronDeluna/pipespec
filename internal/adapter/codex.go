@@ -26,7 +26,7 @@ func (Codex) Run(ctx context.Context, req Request) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	args := []string{"exec", "--json", "--skip-git-repo-check", "--sandbox", "workspace-write", "--cd", req.WorkDir}
+	args := []string{"exec", "--json", "--skip-git-repo-check", "--cd", req.WorkDir}
 	if req.Agent.Dir != "" {
 		overrides, err := codexOverrides(filepath.Join(req.Agent.Dir, "config.toml"))
 		if err != nil {

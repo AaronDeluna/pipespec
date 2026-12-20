@@ -43,7 +43,7 @@ MCP строгий: агент видит только свой `mcp.json` и ш
 
 ## codex
 
-Запуск: `codex exec --json --sandbox workspace-write --cd <проект> -`, промт через stdin.
+Запуск: `codex exec --json --cd <проект> -`, промт через stdin.
 
 У Codex нет флага для системного промта, поэтому `AGENT.md` подставляется в начало промта. Шина подключается через `-c mcp_servers.pipespec...`.
 
@@ -54,10 +54,20 @@ model = "gpt-6-luna"
 model_reasoning_effort = "low"
 ```
 
-Таблицы (`[section]`) там не поддерживаются, но ключи через точку работают. Например, Maven пишет в `~/.m2`, а песочница `workspace-write` это запрещает:
+Таблицы (`[section]`) там не поддерживаются, но ключи через точку работают.
+
+**Что агенту можно.** PipeSpec не передаёт флаг песочницы: режим выбираешь ты, строкой `sandbox_mode` в `config.toml` агента. Шаблон пишет `workspace-write`. Без этой строки Codex берёт режим из твоего `~/.codex/config.toml`, а если там пусто, агент может только читать. `pipespec flow validate` об этом предупредит.
+
+```toml
+sandbox_mode = "workspace-write"      # писать только в проект, без сети и Docker
+# sandbox_mode = "danger-full-access" # как в твоём терминале: сеть, Docker, ~/.m2
+```
+
+Промежуточный вариант: оставить `workspace-write` и открыть только то, что нужно сборке, например `~/.m2` для Maven и сеть:
 
 ```toml
 sandbox_workspace_write.writable_roots = ["/Users/you/.m2"]
+sandbox_workspace_write.network_access = true
 ```
 
 ## qwen и gigacode

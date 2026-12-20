@@ -146,7 +146,7 @@ Every decision is written to `trace.jsonl` as a `permission` event.
 
 Without a terminal, with `--no-input` or with `--no-bus`, nothing is asked and such actions are denied.
 
-Supported for Claude Code (through `--permission-prompt-tool`). Codex in `exec` mode has no such hook: what it may do is decided by its sandbox mode.
+Supported for Claude Code (through `--permission-prompt-tool`). Codex in `exec` mode has no such hook: what it may do is decided by its sandbox mode, which you set in the agent's `config.toml` (see [adapters](adapters.md#codex)).
 
 Tip: allow safe, frequent actions in the agent's `settings.json` up front, so you are asked only about the rest.
 

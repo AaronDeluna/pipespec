@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 
 	"github.com/AaronDeluna/pipespec/internal/agent"
 )
@@ -101,6 +102,8 @@ func (v *validator) agents() {
 			v.errorf("agents: agent %s has no runtime and there is no default runtime", name)
 		case !v.hasAdapter(rt):
 			v.errorf("agents: no adapter for runtime %q (agent %s)", rt, name)
+		case rt == "codex" && !hasCodexSandbox(filepath.Join(v.p.Dir, AgentsDir, name, "config.toml")):
+			v.warnf("agents: agent %s does not set sandbox_mode in config.toml: Codex takes it from your ~/.codex/config.toml, and without it the agent can only read", name)
 		}
 	}
 }
@@ -196,3 +199,15 @@ func (v *validator) orchestrated(o *Orchestrated) {
 		v.warnf("orchestrated: limits.max_steps is not set, the orchestrator may loop forever")
 	}
 }
+
+// hasCodexSandbox tells whether an agent's config.toml chooses what Codex may
+// do. PipeSpec does not choose it: that is up to the person.
+func hasCodexSandbox(path string) bool {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	return codexSandbox.Match(data)
+}
+
+var codexSandbox = regexp.MustCompile(`(?m)^[ \t]*sandbox_mode[ \t]*=`)

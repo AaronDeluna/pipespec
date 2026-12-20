@@ -7,3 +7,15 @@
 {{- end}}
 {{if .Model}}model = "{{.Model}}"{{else}}# model = "gpt-6-luna"{{end}}
 # model_reasoning_effort = "low"
+{{if .Ru}}
+# Что агенту можно. PipeSpec не решает это за тебя, выбери сам:
+#   workspace-write     писать только в папку проекта; без сети, без Docker, без ~/.m2
+#   danger-full-access  как в твоём терминале: сеть, Docker, любые файлы
+#   read-only           только читать
+{{- else}}
+# What the agent may do. PipeSpec does not choose it for you, pick one:
+#   workspace-write     write only inside the project; no network, no Docker, no ~/.m2
+#   danger-full-access  like your own terminal: network, Docker, any file
+#   read-only           read only
+{{- end}}
+sandbox_mode = "workspace-write"
