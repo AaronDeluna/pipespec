@@ -359,3 +359,71 @@ func TestPromptAsksForRussian(t *testing.T) {
 		t.Fatal("no Russian rule without lang ru")
 	}
 }
+
+func TestCtrlCContinuesTheSameAttempt(t *testing.T) {
+	r, f := setup(t, "    - dev: {gate: 'true', retry: 1}\n", "dev")
+	ctx, cancel := context.WithCancel(context.Background())
+	f.behavior["dev"] = func(call int, req adapter.Request) (adapter.Result, error) {
+		if call == 1 { // the person presses Ctrl+C while the agent works
+			cancel()
+			return adapter.Result{}, ctx.Err()
+		}
+		return writeHandoff(req, "готово")
+	}
+	if _, err := r.Run(ctx, "T-INT", "описание"); err == nil {
+		t.Fatal("an interrupted run returns an error")
+	}
+	tk := open(t, r, "T-INT")
+	if tk.Status.Phase != task.PhaseAgent || tk.Status.Attempt != 1 {
+		t.Fatalf("status after the stop: %+v", tk.Status)
+	}
+
+	if st := run(t, r, "T-INT"); st != task.Done {
+		t.Fatalf("state = %s", st)
+	}
+	if !strings.Contains(f.prompts["dev"][1], "cut off") || !strings.Contains(f.prompts["dev"][1], "do not start over") {
+		t.Fatalf("the agent must be told to continue:\n%s", f.prompts["dev"][1])
+	}
+	evs := events(t, open(t, r, "T-INT"))
+	if !contains(evs, trace.StepContinued) || contains(evs, trace.StepRetried) {
+		t.Fatalf("a stop is not a retry: %v", evs)
+	}
+}
+
+func TestStopDuringGateDoesNotRerunTheAgent(t *testing.T) {
+	r, f := setup(t, "    - dev: {gate: 'test -f \"$PIPESPEC_TASK_DIR/go\" || sleep 2'}\n", "dev")
+	ctx, cancel := context.WithCancel(context.Background())
+	f.behavior["dev"] = func(call int, req adapter.Request) (adapter.Result, error) {
+		go func() { time.Sleep(300 * time.Millisecond); cancel() }() // Ctrl+C while the gate runs
+		return writeHandoff(req, "готово")
+	}
+	if _, err := r.Run(ctx, "T-GATE", "описание"); err == nil {
+		t.Fatal("an interrupted run returns an error")
+	}
+	tk := open(t, r, "T-GATE")
+	if tk.Status.Phase != task.PhaseGate {
+		t.Fatalf("status after the stop: %+v", tk.Status)
+	}
+	os.WriteFile(filepath.Join(tk.Dir, "go"), nil, 0o644)
+	if st := run(t, r, "T-GATE"); st != task.Done {
+		t.Fatalf("state = %s", st)
+	}
+	if f.calls["dev"] != 1 {
+		t.Fatalf("the agent had finished, it must not run again: %d calls", f.calls["dev"])
+	}
+}
+
+func TestResumeAfterGateEscalationChecksTheGateFirst(t *testing.T) {
+	r, f := setup(t, "    - dev: {gate: 'test -f \"$PIPESPEC_TASK_DIR/fixed\"'}\n", "dev")
+	if st := run(t, r, "T-ENV"); st != task.Escalated {
+		t.Fatalf("state = %s", st)
+	}
+	// A human fixes the environment (say, the JDK) and runs again.
+	os.WriteFile(filepath.Join(open(t, r, "T-ENV").Dir, "fixed"), nil, 0o644)
+	if st := run(t, r, "T-ENV"); st != task.Done {
+		t.Fatalf("state = %s", st)
+	}
+	if f.calls["dev"] != 1 {
+		t.Fatalf("the agent's result passes now, no new attempt needed: %d calls", f.calls["dev"])
+	}
+}

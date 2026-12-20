@@ -46,12 +46,22 @@ type Status struct {
 	Step     int            `yaml:"step"` // 1-based, matches the stage folder prefix
 	Agent    string         `yaml:"agent"`
 	Attempt  int            `yaml:"attempt"`            // attempts made at the current step
+	Phase    Phase          `yaml:"phase,omitempty"`    // what the current attempt is doing; kept when the run stops
 	Input    string         `yaml:"input,omitempty"`    // handoff given to the current step, relative to the task folder
 	Feedback string         `yaml:"feedback,omitempty"` // why the step is being redone, relative to the task folder
 	Returns  map[string]int `yaml:"returns,omitempty"`  // on_fail returns per step agent
 	Reason   string         `yaml:"reason,omitempty"`   // why the task is escalated
 	Updated  time.Time      `yaml:"updated"`
 }
+
+// Phase is where an attempt of a step is. It is written before the work
+// starts, so after Ctrl+C or a crash the next run knows what was cut off.
+type Phase string
+
+const (
+	PhaseAgent Phase = "agent" // the agent works
+	PhaseGate  Phase = "gate"  // the agent finished, the gate checks its result
+)
 
 // Task is an open task folder.
 type Task struct {

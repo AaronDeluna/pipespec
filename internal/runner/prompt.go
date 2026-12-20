@@ -19,6 +19,7 @@ type stepInput struct {
 	HandoffPath string
 	AskTargets  []string // earlier steps the agent may ask through the bus
 	Lang        string   // language of the person watching the run
+	Interrupted bool     // the last run of this attempt was cut off
 }
 
 // maxInline limits how much of a file goes into the prompt.
@@ -40,6 +41,10 @@ func stepPrompt(in stepInput) string {
 
 	if in.Feedback != "" {
 		fmt.Fprintf(&b, "## This is another attempt: the previous result was not accepted\n\n%s\n\n", clip(in.Feedback))
+	}
+
+	if in.Interrupted {
+		b.WriteString("## Your previous run of this stage was cut off\n\nIt stopped before it finished: Ctrl+C, a crash or a power cut. What it did is in the working tree and in your stage folder. Look at them first and continue from there: do not start over, do not redo what is already done.\n\n")
 	}
 
 	b.WriteString("## Rules\n\n")

@@ -17,6 +17,8 @@ import (
 const (
 	TaskCreated     = "task_created"
 	StepStarted     = "step_started"
+	StepContinued   = "step_continued" // an attempt cut off by Ctrl+C or a crash goes on
+	GateStarted     = "gate_started"
 	AgentFinished   = "agent_finished"
 	GatePassed      = "gate_passed"
 	GateFailed      = "gate_failed"

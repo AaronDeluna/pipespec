@@ -284,23 +284,42 @@ func (r *Runner) runStep(ctx context.Context, t *task.Task, steps []flow.Step) e
 		return err
 	}
 
-	attempt := t.Status.Attempt + 1
+	handoff := filepath.Join(stageDir, task.HandoffFile)
+
+	// A run that stopped (Ctrl+C, a crash, a power cut) goes on where it was:
+	// the gate again if the agent had finished, else the same attempt of the
+	// agent, which is told to continue its work rather than start over.
+	if t.Status.Phase == task.PhaseGate && exists(handoff) {
+		r.printf("→ step %d/%d %s: the agent had finished, checking its result again\n", idx+1, len(steps), ag.Name)
+		return r.checkGate(ctx, t, steps, idx, stageDir)
+	}
+	interrupted := t.Status.Phase == task.PhaseAgent
+	attempt := t.Status.Attempt
+	if !interrupted || attempt == 0 {
+		attempt++
+	}
 	ev := trace.Event{Event: trace.StepStarted, Step: idx + 1, Agent: ag.Name, Attempt: attempt}
-	if err := t.Apply(ev, func(s *task.Status) { s.Attempt = attempt }); err != nil {
+	if interrupted {
+		ev.Event = trace.StepContinued
+	}
+	if err := t.Apply(ev, func(s *task.Status) { s.Attempt, s.Phase = attempt, task.PhaseAgent }); err != nil {
 		return err
 	}
-	r.printf("→ step %d/%d %s (attempt %d)\n", idx+1, len(steps), ag.Name, attempt)
+	if interrupted {
+		r.printf("→ step %d/%d %s (attempt %d, continues after a stop)\n", idx+1, len(steps), ag.Name, attempt)
+	} else {
+		r.printf("→ step %d/%d %s (attempt %d)\n", idx+1, len(steps), ag.Name, attempt)
+	}
 	st := r.out()
 
 	// Keep the previous attempt's handoff aside, so that a missing new one is noticed.
-	handoff := filepath.Join(stageDir, task.HandoffFile)
 	if _, err := os.Stat(handoff); err == nil {
 		if err := os.Rename(handoff, filepath.Join(stageDir, "handoff.prev.md")); err != nil {
 			return err
 		}
 	}
 
-	prompt, err := r.buildPrompt(t, steps, idx, stageDir)
+	prompt, err := r.buildPrompt(t, steps, idx, stageDir, interrupted)
 	if err != nil {
 		return err
 	}
@@ -367,8 +386,14 @@ func (r *Runner) checkGate(ctx context.Context, t *task.Task, steps []flow.Step,
 	case flow.GateHuman:
 		r.printf("  gate: waiting for a human\n")
 		return t.Apply(trace.Event{Event: trace.WaitingApproval, Step: idx + 1, Agent: step.Agent}, func(s *task.Status) {
-			s.State = task.WaitingApproval
+			s.State, s.Phase = task.WaitingApproval, ""
 		})
+	}
+	// From here the agent's work is done: a stop now only repeats the gate.
+	if err := t.Apply(trace.Event{Event: trace.GateStarted, Step: idx + 1, Agent: step.Agent}, func(s *task.Status) { s.Phase = task.PhaseGate }); err != nil {
+		return err
+	}
+	switch g.Kind {
 	case flow.GateShell:
 		r.printf("  gate: %s\n", g.Command)
 		r.out().begin(trimLabel(fmt.Sprintf(r.tr("checking: %s"), g.Command), 70))
@@ -460,7 +485,7 @@ func (r *Runner) advance(t *task.Task, steps []flow.Step, idx int, ev trace.Even
 	}
 	return t.Apply(ev, func(s *task.Status) {
 		s.State = task.Running
-		s.Step, s.Agent, s.Attempt = idx+2, next, 0
+		s.Step, s.Agent, s.Attempt, s.Phase = idx+2, next, 0, ""
 		s.Input, s.Feedback = t.Rel(handoff), ""
 	})
 }
@@ -501,7 +526,7 @@ func (r *Runner) fail(t *task.Task, steps []flow.Step, idx int, summary, details
 		return t.Apply(trace.Event{
 			Event: trace.StepRetried, Step: idx + 1, Agent: step.Agent, Attempt: attempts,
 			Detail: fmt.Sprintf("retry %d of %d", attempts, step.Retry),
-		}, func(s *task.Status) { s.Feedback = t.Rel(failure) })
+		}, func(s *task.Status) { s.Feedback, s.Phase = t.Rel(failure), "" })
 	}
 
 	if step.OnFail == "" {
@@ -532,6 +557,7 @@ func (r *Runner) fail(t *task.Task, steps []flow.Step, idx int, summary, details
 			s.Returns = map[string]int{}
 		}
 		s.Returns[step.Agent]++
+		s.Phase = ""
 		s.State = task.Running
 		s.Step, s.Agent, s.Attempt = target+1, step.OnFail, 0
 		s.Input, s.Feedback = input, t.Rel(failure)
@@ -560,7 +586,7 @@ func returnTarget(steps []flow.Step, from int, agentName string) int {
 	return from
 }
 
-func (r *Runner) buildPrompt(t *task.Task, steps []flow.Step, idx int, stageDir string) (string, error) {
+func (r *Runner) buildPrompt(t *task.Task, steps []flow.Step, idx int, stageDir string, interrupted bool) (string, error) {
 	desc, err := os.ReadFile(filepath.Join(t.Dir, task.DescriptionFile))
 	if err != nil {
 		return "", err
@@ -594,7 +620,7 @@ func (r *Runner) buildPrompt(t *task.Task, steps []flow.Step, idx int, stageDir 
 			}
 		}
 	}
-	in.Lang = r.lang()
+	in.Lang, in.Interrupted = r.lang(), interrupted
 	return stepPrompt(in), nil
 }
 
