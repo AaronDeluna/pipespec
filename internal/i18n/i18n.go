@@ -42,7 +42,7 @@ var ru = map[string]string{
 	"the judge is reading %s":                                              "судья читает %s",
 	"◦ read":                                                               "◦ читает",
 	"log: %s":                                                              "лог: %s",
-	"no new actions for %s": "без новых действий %s, думает или пишет",
+	"no new actions for %s":                                                "без новых действий %s, думает или пишет",
 	"  (+%d lines)":                                                        "  (+%d стр.)",
 	"step %s exceeded timeout %s":                                          "шаг %s превысил таймаут %s",
 	"agent %s failed to start: %v":                                         "агент %s не запустился: %v",
