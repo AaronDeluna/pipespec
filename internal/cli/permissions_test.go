@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"io"
 	"strings"
 	"testing"
 
@@ -15,7 +16,7 @@ func TestTerminalDecider(t *testing.T) {
 	rm := permit.Request{Agent: "dev", Tool: "Bash", Input: json.RawMessage(`{"command":"rm -rf build"}`)}
 
 	var out bytes.Buffer
-	d := newTerminalDecider(bufio.NewReader(strings.NewReader("?\na\nn\nnot here\n")), &out)
+	d := newTerminalDecider(bufio.NewReader(&typist{lines: []string{"?\n", "a\n", "n\n", "not here\n"}}), &out)
 
 	if got := d.Decide(mvn); !got.Allow {
 		t.Fatal("a should allow")
@@ -34,5 +35,31 @@ func TestTerminalDecider(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Errorf("output should contain %q:\n%s", want, text)
 		}
+	}
+}
+
+// typist answers one line per read, like a person typing after each question.
+type typist struct{ lines []string }
+
+func (t *typist) Read(p []byte) (int, error) {
+	if len(t.lines) == 0 {
+		return 0, io.EOF
+	}
+	n := copy(p, t.lines[0])
+	t.lines = t.lines[1:]
+	return n, nil
+}
+
+func TestPastedTextIsNotAnAnswer(t *testing.T) {
+	req := permit.Request{Agent: "analyst", Tool: "Bash", Input: json.RawMessage(`{"command":"ls"}`)}
+	paste := strings.Repeat("create mode 100644 some/file.md\n", 200) + "n\nbecause\n" // an answer inside the paste must not count
+	var out bytes.Buffer
+	d := newTerminalDecider(bufio.NewReader(&typist{lines: []string{paste, "junk\n", "y\n"}}), &out)
+
+	if got := d.Decide(req); !got.Allow {
+		t.Fatalf("the typed y should allow, got %+v", got)
+	}
+	if n := strings.Count(out.String(), "type y, a or n"); n != 1 {
+		t.Fatalf("the hint should come once per burst, got %d times:\n%s", n, out.String())
 	}
 }

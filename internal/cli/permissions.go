@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/AaronDeluna/pipespec/internal/permit"
 )
@@ -31,8 +32,12 @@ func (d *terminalDecider) Decide(r permit.Request) permit.Decision {
 	for _, l := range strings.Split(permit.Summary(r), "\n") {
 		fmt.Fprintln(d.out, "    "+l)
 	}
+	drain(d.in) // whatever was typed or pasted before the question is not an answer
+	const question = "  [y] allow once  [a] allow this exact action for the run  [n] deny: "
+	fmt.Fprint(d.out, question)
+	var junk time.Time // when the last line that is not an answer came
 	for {
-		answer, ok := ask(d.in, d.out, "  [y] allow once  [a] allow this exact action for the run  [n] deny: ")
+		answer, ok := readAnswer(d.in, d.out)
 		switch strings.ToLower(answer) {
 		case "y", "yes":
 			return permit.Decision{Allow: true}
@@ -45,12 +50,18 @@ func (d *terminalDecider) Decide(r permit.Request) permit.Decision {
 				why = "denied by the user"
 			}
 			return permit.Decision{Message: why}
-		case "":
+		default:
 			if !ok {
 				return permit.Decision{Message: "no one answered the permission request"}
 			}
-		default:
-			fmt.Fprintln(d.out, "  type y, a or n")
+			// A paste arrives as many lines at once: drop the rest of it and
+			// repeat the question once, not once per line.
+			drain(d.in)
+			burst := time.Since(junk) < 300*time.Millisecond
+			junk = time.Now()
+			if !burst {
+				fmt.Fprint(d.out, "  type y, a or n: ")
+			}
 		}
 	}
 }

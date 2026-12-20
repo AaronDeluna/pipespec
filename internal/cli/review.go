@@ -91,12 +91,25 @@ func review(p *flow.Project, id string, in *bufio.Reader, out io.Writer) (bool, 
 // ask prints a question and reads one line. ok is false when input ended.
 func ask(in *bufio.Reader, out io.Writer, question string) (string, bool) {
 	fmt.Fprint(out, question)
+	return readAnswer(in, out)
+}
+
+// readAnswer reads one line of the answer.
+func readAnswer(in *bufio.Reader, out io.Writer) (string, bool) {
 	line, err := in.ReadString('\n')
 	if err != nil && line == "" {
 		fmt.Fprintln(out)
 		return "", false
 	}
 	return strings.TrimSpace(line), true
+}
+
+// drain drops input that is already buffered: lines typed or pasted before a
+// question was asked, or the rest of a paste after its first line.
+func drain(in *bufio.Reader) {
+	if n := in.Buffered(); n > 0 {
+		in.Discard(n)
+	}
 }
 
 func printPreview(out io.Writer, path string) {
