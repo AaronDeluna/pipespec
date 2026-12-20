@@ -5,6 +5,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"runtime/debug"
 
@@ -34,6 +35,13 @@ type ExitError struct {
 }
 
 func (e *ExitError) Error() string { return e.Msg }
+
+// interrupted reports a run stopped with Ctrl+C: nothing is lost, the step
+// starts again next time.
+func interrupted(out io.Writer, lang, again string) error {
+	say(out, lang, "\n⏹ stopped. Continue from the same step: %s\n", again)
+	return &ExitError{Code: 130, Msg: "interrupted"}
+}
 
 type options struct {
 	dir string // -C: where to start looking for pipespec/

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -82,5 +83,14 @@ func TestDeciderShowsWhyInRussian(t *testing.T) {
 	d.Decide(permit.Request{Agent: "dev", Tool: "Bash", Input: json.RawMessage(`{"command":"ls ~/.m2"}`)})
 	if !strings.Contains(out.String(), "the agent says: Check the cached Maven versions.") {
 		t.Errorf("without a description the agent's words explain the action:\n%s", out.String())
+	}
+}
+
+func TestInterrupted(t *testing.T) {
+	var out bytes.Buffer
+	err := interrupted(&out, "ru", "pipespec change")
+	var exit *ExitError
+	if !errors.As(err, &exit) || exit.Code != 130 || !strings.Contains(out.String(), "остановлено. Продолжить с того же шага: pipespec change") {
+		t.Fatalf("err %v, out %q", err, out.String())
 	}
 }

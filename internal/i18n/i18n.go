@@ -46,6 +46,8 @@ var ru = map[string]string{
 	"step %s failed: %s":                                         "шаг %s не прошёл: %s",
 	"step %s already returned the task to %s %d times":           "шаг %s уже вернул задачу на %s раз: %d",
 
+	"\n⏹ stopped. Continue from the same step: %s\n": "\n⏹ остановлено. Продолжить с того же шага: %s\n",
+
 	// task states
 	"running": "в работе",
 	"waiting for approval (pipespec approve / reject)": "ждёт апрува (pipespec approve / reject)",

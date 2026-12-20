@@ -99,8 +99,15 @@ func newChangeCmd(opts *options) *cobra.Command {
 					}
 				}
 				state, err := s.run(cmd.Context(), name, desc)
+				if err != nil && cmd.Context().Err() != nil {
+					again := "pipespec change"
+					if len(args) == 1 {
+						again += " " + name
+					}
+					return interrupted(out, lang, again)
+				}
 				if err != nil {
-					if len(names) == 1 || cmd.Context().Err() != nil {
+					if len(names) == 1 {
 						return err
 					}
 					fmt.Fprintf(out, "✗ %s: %v\n", name, err)

@@ -50,3 +50,11 @@ func TestFailShowsTheCause(t *testing.T) {
 		t.Fatalf("without an error line the end is shown:\n%s", got)
 	}
 }
+
+func TestFailSkipsMavenBoilerplate(t *testing.T) {
+	out := "[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.\n[ERROR] Re-run Maven using the -X switch to enable full debug logging.\n[ERROR] \n[ERROR] For more information about the errors and possible solutions, please read the following articles:\n[ERROR] [Help 1] http://cwiki.apache.org/x\n"
+	got := render(adapter.Activity{Kind: adapter.Fail, Text: "exit 1", Output: out}, 100)
+	if got != "      ✗ exit 1\n" {
+		t.Fatalf("only boilerplate: show nothing under the failure, got:\n%s", got)
+	}
+}

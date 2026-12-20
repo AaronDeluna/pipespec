@@ -182,13 +182,12 @@ func failLines(s string, n int) []string {
 	for _, l := range strings.Split(s, "\n") {
 		l = strings.TrimRight(l, " \t\r")
 		t := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), "[ERROR]"))
-		if t == "" {
+		low := strings.ToLower(t)
+		if t == "" || containsAny(low, buildNoise...) {
 			continue
 		}
 		all = append(all, l)
-		low := strings.ToLower(t)
-		if !seen[t] && containsAny(low, "error", "denied", "not found", "no such", "failed", "failure", "exception", "fatal", "cannot", "could not", "unable") &&
-			!containsAny(low, "re-run maven", "for more information", "[help 1]", "full debug logging") {
+		if !seen[t] && containsAny(low, "error", "denied", "not found", "no such", "failed", "failure", "exception", "fatal", "cannot", "could not", "unable") {
 			seen[t] = true
 			errs = append(errs, l)
 		}
@@ -203,6 +202,14 @@ func failLines(s string, n int) []string {
 		all = all[len(all)-n:]
 	}
 	return all
+}
+
+// buildNoise are lines build tools print after every failure: they never
+// say what failed.
+var buildNoise = []string{
+	"re-run maven", "for more information about the errors", "[help 1]", "full debug logging",
+	"to see the full stack trace", "after correcting the problems", "build failure",
+	"-> [help", "total time:", "finished at:",
 }
 
 func containsAny(s string, subs ...string) bool {

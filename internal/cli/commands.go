@@ -208,8 +208,11 @@ func newRunCmd(opts *options) *cobra.Command {
 					printHeader(out, id)
 				}
 				state, err := s.run(cmd.Context(), id, desc)
+				if err != nil && cmd.Context().Err() != nil {
+					return interrupted(out, lang, "pipespec run "+id)
+				}
 				if err != nil {
-					if len(ids) == 1 || cmd.Context().Err() != nil {
+					if len(ids) == 1 {
 						return err
 					}
 					fmt.Fprintf(out, "✗ %s: %v\n", id, err)
