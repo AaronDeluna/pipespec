@@ -39,6 +39,7 @@ var ru = map[string]string{
 	"checking: %s":                                               "проверка: %s",
 	"the judge is reading %s":                                    "судья читает %s",
 	"◦ read":                                                     "◦ читает",
+	"  (+%d lines)":                                              "  (+%d стр.)",
 	"step %s exceeded timeout %s":                                "шаг %s превысил таймаут %s",
 	"agent %s failed to start: %v":                               "агент %s не запустился: %v",
 	"the gate of step %s could not run: %v":                      "гейт шага %s не смог запуститься: %v",

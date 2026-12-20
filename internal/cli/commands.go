@@ -249,6 +249,9 @@ func newSession(cmd *cobra.Command, p *flow.Project, noBus, noInput bool) (*sess
 	out := cmd.OutOrStdout()
 	s := &session{p: p, r: runner.New(p, out), out: out, interactive: !noInput && isTerminal(os.Stdin)}
 	s.r.Live = out == io.Writer(os.Stdout) && isTerminal(os.Stdout)
+	if s.r.Live {
+		s.r.Width = func() int { return runner.TermWidth(os.Stdout) }
+	}
 	if !noBus {
 		var err error
 		if s.r.BusCommand, err = os.Executable(); err != nil {

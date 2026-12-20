@@ -58,6 +58,10 @@ type Runner struct {
 	// works. Off: plain lines only, for logs and CI.
 	Live bool
 
+	// Width is the terminal width now, to wrap agent messages; nil or 0:
+	// a default width.
+	Width func() int
+
 	st *status
 
 	saysMu sync.Mutex
@@ -85,6 +89,15 @@ func (r *Runner) HoldStatus() func() { return r.out().hold() }
 
 // lang is the language of the project, for what the runner prints.
 func (r *Runner) lang() string { return r.Project.Config.Lang }
+
+// look is how agent activity is printed now.
+func (r *Runner) look() look {
+	l := look{color: r.out().color, lang: r.lang()}
+	if r.Width != nil {
+		l.width = r.Width()
+	}
+	return l
+}
 
 func (r *Runner) tr(en string) string { return i18n.T(r.lang(), en) }
 
@@ -579,7 +592,7 @@ func (r *Runner) runAgent(ctx context.Context, ag agent.Agent, prompt string, t 
 		}
 		req.Progress = func(a adapter.Activity) {
 			r.note(ag.Name, a)
-			printActivity(r.out(), indent, a, r.lang())
+			printActivity(r.out(), indent, a, r.look())
 		}
 	}
 	if r.BusCommand != "" {

@@ -64,7 +64,7 @@ func TestQwenAdapter(t *testing.T) {
 	if args[len(args)-1] != "do the task" {
 		t.Errorf("the prompt goes last, got %q", args[len(args)-1])
 	}
-	want := []Activity{{Say, "Смотрю код"}, {Run, "mvn -o test"}, {Edit, "write a/B.java"}}
+	want := []Activity{{Kind: Say, Text: "Смотрю код"}, {Kind: Run, Text: "mvn -o test"}, {Kind: Edit, Text: "write a/B.java"}}
 	if len(acts) != len(want) {
 		t.Fatalf("activities = %v", acts)
 	}

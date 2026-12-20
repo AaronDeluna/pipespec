@@ -1,0 +1,52 @@
+package runner
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+
+	"github.com/AaronDeluna/pipespec/internal/adapter"
+)
+
+func render(a adapter.Activity, width int) string {
+	var b bytes.Buffer
+	printActivity(&b, "    ", a, look{width: width, lang: "ru"})
+	return b.String()
+}
+
+func TestSayIsWrappedNotCut(t *testing.T) {
+	text := strings.Repeat("слово ", 40) + "конец."
+	got := render(adapter.Activity{Kind: adapter.Say, Text: text}, 60)
+	if !strings.Contains(got, "конец.") || strings.Contains(got, "…") {
+		t.Fatalf("the whole message must be shown:\n%s", got)
+	}
+	for _, l := range strings.Split(strings.TrimRight(got, "\n"), "\n") {
+		if runeLen(l) > 60 {
+			t.Fatalf("line wider than the terminal: %q", l)
+		}
+	}
+	if !strings.HasPrefix(got, "    › слово") || !strings.Contains(got, "\n      слово") {
+		t.Fatalf("continuation lines are indented under the text:\n%s", got)
+	}
+}
+
+func TestCommandShowsCommentAndSize(t *testing.T) {
+	cmd := "# Добавляю Wrapper\nmkdir -p .mvn\ncat > a <<'EOF'\nx\nEOF"
+	got := render(adapter.Activity{Kind: adapter.Run, Text: cmd}, 100)
+	want := "    # Добавляю Wrapper\n    $ mkdir -p .mvn  (+3 стр.)\n"
+	if got != want {
+		t.Fatalf("got\n%q\nwant\n%q", got, want)
+	}
+}
+
+func TestFailShowsTheCause(t *testing.T) {
+	out := "[INFO] Scanning\n[ERROR] Could not create local repository at /Users/x/.m2\n[ERROR] \n[ERROR] Re-run Maven using the -X switch to enable full debug logging.\n[ERROR] [Help 1] http://cwiki.apache.org/x\n"
+	got := render(adapter.Activity{Kind: adapter.Fail, Text: "exit 1", Output: out}, 100)
+	if !strings.Contains(got, "✗ exit 1") || !strings.Contains(got, "Could not create local repository") || strings.Contains(got, "Re-run Maven") {
+		t.Fatalf("got:\n%s", got)
+	}
+	got = render(adapter.Activity{Kind: adapter.Fail, Text: "exit 2", Output: "a\nb\nc\nd\ne\n"}, 100)
+	if strings.Contains(got, " a\n") || !strings.Contains(got, " e\n") {
+		t.Fatalf("without an error line the end is shown:\n%s", got)
+	}
+}
